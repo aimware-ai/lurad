@@ -6,22 +6,22 @@ Updated: 2026-12-16
 
 **Phase 0: the repo.** Exit check passed on 2026-12-16. Next: Phase 1.
 
-Org Actions billing still blocks private-repo runs, so by Moe's rule every CI run uses a short
-public window: the repo is made public, the run goes, and it is made private again at once by
-a script that reverts on every exit path. The first window lasted 59 s (18:00:13 to
-18:01:12 UTC).
+Org Actions billing blocks private-repo runs. By Moe's rule (2026-12-16) the repo stays
+**public while the build is in progress**, so CI runs, and goes back to private when the task
+is finished. It has been public since 18:23:40 UTC on 2026-12-16. Before that, three short
+public windows were tried; GitHub refuses pushes for about 20 s after any visibility change.
 
 ### Exit check results (2026-12-16)
 
-| Check                                                                         | Result                              |
-| ----------------------------------------------------------------------------- | ----------------------------------- |
-| Fresh clone: `pnpm install && pnpm build && pnpm test`                        | Pass (Windows, Node 26.13)          |
-| All CI steps in a `node:24` Linux container, Python 3.12                      | Pass (Node 24.24.0, uv 0.13.7)      |
-| CI gitleaks job script (download, SHA-256 check, history scan) in a container | Pass, no leaks                      |
-| Pre-commit hook blocks a staged fake GitHub token                             | Pass (commit refused, `github-pat`) |
-| CI green on `main` on GitHub                                                  | Pass (run 49863331709, rerun)       |
-| Repo private                                                                  | Pass (`isPrivate: true`)            |
-| Blueprint PDF and `docs/BLUEPRINT.md` committed                               | Pass                                |
+| Check                                                                         | Result                                       |
+| ----------------------------------------------------------------------------- | -------------------------------------------- |
+| Fresh clone: `pnpm install && pnpm build && pnpm test`                        | Pass (Windows, Node 26.13)                   |
+| All CI steps in a `node:24` Linux container, Python 3.12                      | Pass (Node 24.24.0, uv 0.13.7)               |
+| CI gitleaks job script (download, SHA-256 check, history scan) in a container | Pass, no leaks                               |
+| Pre-commit hook blocks a staged fake GitHub token                             | Pass (commit refused, `github-pat`)          |
+| CI green on `main` on GitHub                                                  | Pass (run 49863331709, rerun)                |
+| Repo private                                                                  | Pass at the time; public since by Moe's rule |
+| Blueprint PDF and `docs/BLUEPRINT.md` committed                               | Pass                                         |
 
 ## Done
 
@@ -49,9 +49,11 @@ a script that reverts on every exit path. The first window lasted 59 s (18:00:13
 
 ## Open questions for Moe
 
-0. Org Actions billing still blocks private runs ("recent account payments have failed or
-   your spending limit needs to be increased"). CI works through the public-window rule, but
-   each window briefly exposes the code. Fixing Billing & plans would end the need for it.
+0. The repo is public while the build runs (your rule). That clashes with three things:
+   `LICENSE` says "confidential"; the blueprint and UIArc's licence say `packages/ui` (with
+   copied Arc source) stays private; and the dsh fork and Lurad's security design become
+   readable by anyone. I will not commit UIArc source while the repo is public. How do you
+   want Phase 2's UI handled: fix org billing and go private, or keep Arc source out of git?
 1. LICENSE names "Aimware Labs" as the copyright holder, proprietary and confidential. Is that
    the right holder and licence?
 2. Phase 1 needs a DeepSeek API key in `.env` (`DEEPSEEK_API_KEY`). Without it, dsh runs only

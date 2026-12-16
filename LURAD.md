@@ -117,7 +117,7 @@ docs/                  Blueprint, decisions, progress, notes, screenshots
 
 ## Stop and ask Moe first
 
-Spending money; anything public (repos, packages, releases, posts); outside collaborators;
+Spending money; anything public beyond this repo's agreed visibility (packages, releases, posts); outside collaborators;
 signing up or accepting terms; contacting anyone outside the team; changing a blueprint pick or
 a fixed spec; deleting the repo, rewriting `main` or deleting data you did not create; Phase 6
 work that needs the college's hardware or decisions.
@@ -130,7 +130,10 @@ work that needs the college's hardware or decisions.
   pinned gitleaks binary and checks its SHA-256 instead (decision 0003).
 - The pre-commit hook runs gitleaks from PATH, or from Docker if it is not installed. With
   neither available the hook blocks the commit.
-- CI and org billing: while the `aimware-ai` Actions billing is blocked, Moe's rule is that the repo
-  is made public only for a CI run and made private again straight after, by a script whose exit
-  trap always reverts. Never leave it public. Check gitleaks is clean first.
+- Repo visibility (Moe's rule, 2026-12-16): the repo is **public while the build is in progress**
+  because org Actions billing blocks private runs. It goes back to private when the task is
+  finished. While it is public, everything pushed is world-readable: run `pnpm secrets` before
+  every push, and commit no UIArc source until Moe decides how to square that with its licence.
+- Right after a visibility change, GitHub refuses pushes as "Repository ... is disabled" for
+  about 20 seconds. Wait and retry.
 - On Windows, the repo uses LF line endings (`.gitattributes`); do not let editors rewrite them.
