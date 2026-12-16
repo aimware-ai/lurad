@@ -130,4 +130,7 @@ work that needs the college's hardware or decisions.
   pinned gitleaks binary and checks its SHA-256 instead (decision 0003).
 - The pre-commit hook runs gitleaks from PATH, or from Docker if it is not installed. With
   neither available the hook blocks the commit.
+- CI and org billing: while the `aimware-ai` Actions billing is blocked, Moe's rule is that the repo
+  is made public only for a CI run and made private again straight after, by a script whose exit
+  trap always reverts. Never leave it public. Check gitleaks is clean first.
 - On Windows, the repo uses LF line endings (`.gitattributes`); do not let editors rewrite them.
