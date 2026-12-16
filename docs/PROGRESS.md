@@ -4,7 +4,24 @@ Updated: 2026-12-16
 
 ## Current phase
 
-**Phase 0: the repo.** In progress until the exit check passes on GitHub.
+**Phase 0: the repo.** Exit check passed on 2026-12-16. Next: Phase 1.
+
+Org Actions billing still blocks private-repo runs, so by Moe's rule every CI run uses a short
+public window: the repo is made public, the run goes, and it is made private again at once by
+a script that reverts on every exit path. The first window lasted 59 s (18:00:13 to
+18:01:12 UTC).
+
+### Exit check results (2026-12-16)
+
+| Check                                                                         | Result                              |
+| ----------------------------------------------------------------------------- | ----------------------------------- |
+| Fresh clone: `pnpm install && pnpm build && pnpm test`                        | Pass (Windows, Node 26.13)          |
+| All CI steps in a `node:24` Linux container, Python 3.12                      | Pass (Node 24.24.0, uv 0.13.7)      |
+| CI gitleaks job script (download, SHA-256 check, history scan) in a container | Pass, no leaks                      |
+| Pre-commit hook blocks a staged fake GitHub token                             | Pass (commit refused, `github-pat`) |
+| CI green on `main` on GitHub                                                  | Pass (run 49863331709, rerun)       |
+| Repo private                                                                  | Pass (`isPrivate: true`)            |
+| Blueprint PDF and `docs/BLUEPRINT.md` committed                               | Pass                                |
 
 ## Done
 
@@ -27,17 +44,18 @@ Updated: 2026-12-16
 
 ## Next
 
-1. Phase 0 exit check: fresh clone, `pnpm install && pnpm build && pnpm test`, CI green on
-   `main`, gitleaks clean, repo private.
-2. Phase 1: run dsh as it is, with telemetry off before the first request; vendor it at a
+1. Phase 1: run dsh as it is, with telemetry off before the first request; vendor it at a
    pinned commit; write `docs/notes/dsh-walkthrough.md`; prove no telemetry requests in a test.
 
 ## Open questions for Moe
 
+0. Org Actions billing still blocks private runs ("recent account payments have failed or
+   your spending limit needs to be increased"). CI works through the public-window rule, but
+   each window briefly exposes the code. Fixing Billing & plans would end the need for it.
 1. LICENSE names "Aimware Labs" as the copyright holder, proprietary and confidential. Is that
    the right holder and licence?
 2. Phase 1 needs a DeepSeek API key in `.env` (`DEEPSEEK_API_KEY`). Without it, dsh runs only
    against a small local Ollama model, for plumbing tests.
-3. GitHub Free gives private repos no branch protection, so "merge only when CI is green" is
+3. GitHub Free gives private repos no branch protection (confirmed: the API answers "Upgrade to GitHub Pro or make this repository public"), so "merge only when CI is green" is
    kept by discipline. Upgrading the org to GitHub Team would enforce it. That costs money, so
    it is your call.
