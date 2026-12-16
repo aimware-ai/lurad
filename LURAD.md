@@ -83,7 +83,10 @@ docs/                  Blueprint, decisions, progress, notes, screenshots
   finished); reduced-motion handling stays on.
 - Every Lurad component has a visual snapshot test.
 - Review question on every screen: would someone who knows Arc recognise it as stock?
-- Only the free UIArc core until Moe confirms an Arc Pro purchase. `packages/ui` stays private.
+- Only the free UIArc core until Moe confirms an Arc Pro purchase. The free core is MIT
+  (Copyright (c) 2026 Elia Kuratli): keep that notice in every copied file. Arc Pro source, if
+  bought, may sit in a public repo only inside the Lurad app, with its Arc Pro notice kept,
+  and `packages/ui` is never published as a standalone kit (https://uiarc.dev/license).
 
 ## Non-negotiables
 
@@ -133,7 +136,7 @@ work that needs the college's hardware or decisions.
 - Repo visibility (Moe's rule, 2026-12-16): the repo is **public while the build is in progress**
   because org Actions billing blocks private runs. It goes back to private when the task is
   finished. While it is public, everything pushed is world-readable: run `pnpm secrets` before
-  every push, and commit no UIArc source until Moe decides how to square that with its licence.
+  every push.
 - Right after a visibility change, GitHub refuses pushes as "Repository ... is disabled" for
   about 20 seconds. Wait and retry.
 - On Windows, the repo uses LF line endings (`.gitattributes`); do not let editors rewrite them.

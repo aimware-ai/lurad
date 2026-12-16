@@ -57,11 +57,11 @@ Phase 1 (harness trial and vendoring) has started.
 
 ## Open questions for Moe
 
-0. The repo is public while the build runs (your rule). That clashes with three things:
-   `LICENSE` says "confidential"; the blueprint and UIArc's licence say `packages/ui` (with
-   copied Arc source) stays private; and the dsh fork and Lurad's security design become
-   readable by anyone. I will not commit UIArc source while the repo is public. How do you
-   want Phase 2's UI handled: fix org billing and go private, or keep Arc source out of git?
+0. The repo is public while the build runs (your rule), but `LICENSE` says "confidential",
+   and the dsh fork and Lurad's security design are readable by anyone meanwhile. UIArc is not
+   a blocker: its licence (read 2026-12-16 at https://uiarc.dev/license) makes the free core
+   MIT, fine in a public repo with its notice kept. Arc Pro would also be allowed inside the
+   app with its notice, but never published as a kit on its own.
 1. LICENSE names "Aimware Labs" as the copyright holder, proprietary and confidential. Is that
    the right holder and licence?
 2. Phase 1 needs a DeepSeek API key in `.env` (`DEEPSEEK_API_KEY`). Without it, dsh runs only
