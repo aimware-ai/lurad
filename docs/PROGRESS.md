@@ -4,7 +4,21 @@ Updated: 2026-12-16
 
 ## Current phase
 
-**Phase 0: the repo.** In progress until the exit check passes on GitHub.
+**Phase 0: the repo.** Every exit-check item passes except "CI green on `main`", which is
+blocked: GitHub refuses to start Actions jobs in `aimware-ai` ("recent account payments have
+failed or your spending limit needs to be increased"). Phase 1 waits for that.
+
+### Exit check results (2026-12-16)
+
+| Check                                                                         | Result                                       |
+| ----------------------------------------------------------------------------- | -------------------------------------------- |
+| Fresh clone: `pnpm install && pnpm build && pnpm test`                        | Pass (Windows, Node 26.13)                   |
+| All CI steps in a `node:24` Linux container, Python 3.12                      | Pass (Node 24.24.0, uv 0.13.7)               |
+| CI gitleaks job script (download, SHA-256 check, history scan) in a container | Pass, no leaks                               |
+| Pre-commit hook blocks a staged fake GitHub token                             | Pass (commit refused, `github-pat`)          |
+| CI green on `main` on GitHub                                                  | **Blocked by org billing** (run 49863331709) |
+| Repo private                                                                  | Pass (`isPrivate: true`)                     |
+| Blueprint PDF and `docs/BLUEPRINT.md` committed                               | Pass                                         |
 
 ## Done
 
@@ -34,10 +48,14 @@ Updated: 2026-12-16
 
 ## Open questions for Moe
 
+0. **Blocking:** GitHub Actions will not start in `aimware-ai`: "recent account payments have
+   failed or your spending limit needs to be increased". Please check Billing & plans for the
+   org. Private repos on GitHub Free include a monthly quota of free Actions minutes; Lurad's CI
+   uses Linux runners only and takes about 2 minutes a run.
 1. LICENSE names "Aimware Labs" as the copyright holder, proprietary and confidential. Is that
    the right holder and licence?
 2. Phase 1 needs a DeepSeek API key in `.env` (`DEEPSEEK_API_KEY`). Without it, dsh runs only
    against a small local Ollama model, for plumbing tests.
-3. GitHub Free gives private repos no branch protection, so "merge only when CI is green" is
+3. GitHub Free gives private repos no branch protection (confirmed: the API answers "Upgrade to GitHub Pro or make this repository public"), so "merge only when CI is green" is
    kept by discipline. Upgrading the org to GitHub Team would enforce it. That costs money, so
    it is your call.
