@@ -44,8 +44,16 @@ public windows were tried; GitHub refuses pushes for about 20 s after any visibi
 
 ## Next
 
-1. Phase 1: run dsh as it is, with telemetry off before the first request; vendor it at a
-   pinned commit; write `docs/notes/dsh-walkthrough.md`; prove no telemetry requests in a test.
+Phase 1 (harness trial and vendoring) has started.
+
+- Done: dsh's outbound paths found and verified in its source at commit `d87fa15`; see
+  [`docs/notes/dsh-telemetry.md`](notes/dsh-telemetry.md). There are five paths. The
+  anonymous ID header has no off switch, so the first dsh run must use the patched fork or a
+  stripping proxy.
+- Next: decide what to vendor (dsh is a ~488 MB monorepo; only the host-side packages Lurad
+  needs should come in), pin the commit in a decision record, remove the five paths, write
+  the no-telemetry test against a mock model server, and write
+  `docs/notes/dsh-walkthrough.md`.
 
 ## Open questions for Moe
 
