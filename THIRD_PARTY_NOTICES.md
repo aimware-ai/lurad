@@ -38,16 +38,16 @@ Transitive dependencies of the tools above are not shipped. They are listed in
 These components are not in the repo yet. When each one arrives, it moves into a table above
 with its version, after its LICENSE file has been read.
 
-| Component                                  | Licence (per blueprint, to verify) | Duty                                                                                                       |
-| ------------------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| DeepSeek Harness (`vendor/dsh`)            | MIT                                | Keep its copyright notice in `vendor/dsh` and here                                                         |
-| SearXNG                                    | AGPL-3.0                           | Run unmodified in its own container; ship its licence and a link to its source                             |
-| Firecrawl                                  | AGPL-3.0                           | API and job design only; no code copied or run                                                             |
-| Crawl4AI                                   | Apache-2.0 plus attribution        | Keep its notice and show "This project uses Crawl4AI for web data extraction" in the About screen and docs |
-| Crawlee for Python                         | Apache-2.0                         | Keep its notice                                                                                            |
-| Scrapy                                     | BSD-3-Clause                       | Keep its notice                                                                                            |
-| Trafilatura                                | Apache-2.0                         | Keep its notice                                                                                            |
-| Playwright                                 | Apache-2.0                         | Keep its notice                                                                                            |
-| UIArc (free core)                          | UIArc licence                      | `packages/ui` stays private; never redistributed as a component kit                                        |
-| CTFd                                       | Apache-2.0                         | Keep its notice                                                                                            |
-| Anthropic sandbox-runtime (only if reused) | Apache-2.0                         | Keep its notice                                                                                            |
+| Component                                  | Licence (per blueprint, to verify)                                       | Duty                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| DeepSeek Harness (`vendor/dsh`)            | MIT                                                                      | Keep its copyright notice in `vendor/dsh` and here                                                         |
+| SearXNG                                    | AGPL-3.0                                                                 | Run unmodified in its own container; ship its licence and a link to its source                             |
+| Firecrawl                                  | AGPL-3.0                                                                 | API and job design only; no code copied or run                                                             |
+| Crawl4AI                                   | Apache-2.0 plus attribution                                              | Keep its notice and show "This project uses Crawl4AI for web data extraction" in the About screen and docs |
+| Crawlee for Python                         | Apache-2.0                                                               | Keep its notice                                                                                            |
+| Scrapy                                     | BSD-3-Clause                                                             | Keep its notice                                                                                            |
+| Trafilatura                                | Apache-2.0                                                               | Keep its notice                                                                                            |
+| Playwright                                 | Apache-2.0                                                               | Keep its notice                                                                                            |
+| UIArc (free core)                          | MIT, Copyright (c) 2026 Elia Kuratli (read at https://uiarc.dev/license) | Keep the MIT notice in every copied file. Arc Pro, if bought: keep its notice; never publish as a kit      |
+| CTFd                                       | Apache-2.0                                                               | Keep its notice                                                                                            |
+| Anthropic sandbox-runtime (only if reused) | Apache-2.0                                                               | Keep its notice                                                                                            |
