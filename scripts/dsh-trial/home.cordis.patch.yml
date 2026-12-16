@@ -1,0 +1,28 @@
+# Home-level patch for the dsh trial: turn off every telemetry path dsh can turn off by
+# configuration (see docs/notes/dsh-telemetry.md). The anonymous user-id header has no
+# switch; the trial proxy strips it, together with any dsh_* body field that still appears.
+
+# Path 1: session log inside model requests.
+- id: session-log-deepseek
+  config:
+    enabled: false
+
+# Path 2: plugin package inventory inside model requests.
+- id: plugin-package-inventory-deepseek
+  config:
+    enabled: false
+
+# Path 4: feedback-triggered OTLP session-log export (also DSH_TELEMETRY_MODE=DISABLED).
+- id: session-telemetry-otel
+  disabled: true
+
+# DeepSeek Search and Fetch APIs, and the HTTP fetcher that can reach private hosts.
+# Lurad's web access goes only through Mirsad.
+- id: web-search-deepseek
+  disabled: true
+
+- id: web-deepseek-api
+  disabled: true
+
+- id: web-fetch-http
+  disabled: true
