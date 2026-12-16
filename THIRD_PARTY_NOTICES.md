@@ -1,0 +1,53 @@
+# Third-party notices
+
+Lurad is proprietary software of Aimware Labs (see [LICENSE](LICENSE)). It uses the
+third-party components below under their own licences. Every dependency is added here when it
+enters the repo, after its LICENSE file has been read. This file ships with the app.
+
+Each licence's full text is in the component's own package (`node_modules/<name>/LICENSE*` or
+the Python package's `licenses/` folder) and at the source address given.
+
+## Shipped with the app
+
+None yet. Runtime dependencies arrive from Phase 1 (DeepSeek Harness) and Phase 2 (Electron,
+React, Monaco, xterm.js, UIArc).
+
+## Development and build tools (not shipped)
+
+| Component                         | Version                | Licence    | Copyright                                                        | Source                                                 |
+| --------------------------------- | ---------------------- | ---------- | ---------------------------------------------------------------- | ------------------------------------------------------ |
+| Turborepo (`turbo`)               | 2.11.14                | MIT        | Copyright (c) 2026 Vercel, Inc                                   | https://github.com/vercel/turborepo                    |
+| TypeScript                        | 6.0.3                  | Apache-2.0 | Microsoft Corporation                                            | https://github.com/microsoft/TypeScript                |
+| ESLint (`eslint`, `@eslint/js`)   | 10.17.0, 10.0.1        | MIT        | Copyright OpenJS Foundation and other contributors               | https://github.com/eslint/eslint                       |
+| typescript-eslint                 | 8.76.0                 | MIT        | Copyright (c) 2019 typescript-eslint and other contributors      | https://github.com/typescript-eslint/typescript-eslint |
+| globals                           | 17.15.0                | MIT        | Copyright (c) Sindre Sorhus                                      | https://github.com/sindresorhus/globals                |
+| Prettier                          | 3.10.3                 | MIT        | Copyright © James Long and contributors                          | https://github.com/prettier/prettier                   |
+| simple-git-hooks                  | 2.14.0                 | MIT        | Copyright (c) 2021 Mikhail Gorbunov                              | https://github.com/toplenboren/simple-git-hooks        |
+| `@types/node` (DefinitelyTyped)   | 24.19.5                | MIT        | Copyright (c) Microsoft Corporation                              | https://github.com/DefinitelyTyped/DefinitelyTyped     |
+| Vitest                            | 5.1.2                  | MIT        | Copyright (c) 2021-Present VoidZero Inc. and Vitest contributors | https://github.com/vitest-dev/vitest                   |
+| pytest                            | 9.2.0                  | MIT        | Copyright (c) 2004 Holger Krekel and others                      | https://github.com/pytest-dev/pytest                   |
+| Ruff                              | 0.17.7                 | MIT        | Copyright (c) 2022 Charles Marsh                                 | https://github.com/astral-sh/ruff                      |
+| Hatchling (Python build backend)  | resolved at build time | MIT        | Copyright (c) 2021-present Ofek Lev                              | https://github.com/pypa/hatch                          |
+| gitleaks (CI and pre-commit only) | 8.30.1                 | MIT        | Copyright (c) 2019 Zachary Rice                                  | https://github.com/gitleaks/gitleaks                   |
+
+Transitive dependencies of the tools above are not shipped. They are listed in
+`pnpm-lock.yaml` and `uv.lock`.
+
+## Obligations already known from the blueprint
+
+These components are not in the repo yet. When each one arrives, it moves into a table above
+with its version, after its LICENSE file has been read.
+
+| Component                                  | Licence (per blueprint, to verify) | Duty                                                                                                       |
+| ------------------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| DeepSeek Harness (`vendor/dsh`)            | MIT                                | Keep its copyright notice in `vendor/dsh` and here                                                         |
+| SearXNG                                    | AGPL-3.0                           | Run unmodified in its own container; ship its licence and a link to its source                             |
+| Firecrawl                                  | AGPL-3.0                           | API and job design only; no code copied or run                                                             |
+| Crawl4AI                                   | Apache-2.0 plus attribution        | Keep its notice and show "This project uses Crawl4AI for web data extraction" in the About screen and docs |
+| Crawlee for Python                         | Apache-2.0                         | Keep its notice                                                                                            |
+| Scrapy                                     | BSD-3-Clause                       | Keep its notice                                                                                            |
+| Trafilatura                                | Apache-2.0                         | Keep its notice                                                                                            |
+| Playwright                                 | Apache-2.0                         | Keep its notice                                                                                            |
+| UIArc (free core)                          | UIArc licence                      | `packages/ui` stays private; never redistributed as a component kit                                        |
+| CTFd                                       | Apache-2.0                         | Keep its notice                                                                                            |
+| Anthropic sandbox-runtime (only if reused) | Apache-2.0                         | Keep its notice                                                                                            |

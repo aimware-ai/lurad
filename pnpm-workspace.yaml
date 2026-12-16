@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - services/*
+  - packages/*
+allowBuilds:
+  simple-git-hooks: false
+minimumReleaseAgeExclude:
+  - '@turbo/darwin-64@2.11.16'
+  - '@turbo/darwin-arm64@2.11.16'
+  - '@turbo/linux-64@2.11.16'
+  - '@turbo/linux-arm64@2.11.16'
+  - '@turbo/windows-64@2.11.16'
+  - '@turbo/windows-arm64@2.11.16'
+  - turbo@2.11.16

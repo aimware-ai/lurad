@@ -1,0 +1,11 @@
+{
+  "name": "@lurad/mirsad",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Mirsad web engine (Python, managed by uv). These scripts let Turborepo run its checks.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "lint": "uv run --locked ruff check . && uv run --locked ruff format --check .",
+    "test": "uv run --locked pytest"
+  }
+}

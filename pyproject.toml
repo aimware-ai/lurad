@@ -1,0 +1,3 @@
+# uv workspace for Lurad's Python services. Each service is a member with its own pyproject.
+[tool.uv.workspace]
+members = ["services/mirsad"]

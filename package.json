@@ -1,0 +1,35 @@
+{
+  "name": "lurad",
+  "private": true,
+  "description": "Lurad by Aimware Labs: agentic coding workspace for cyber security education",
+  "license": "UNLICENSED",
+  "type": "module",
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "lint": "turbo run lint && eslint . && prettier --check .",
+    "typecheck": "turbo run typecheck",
+    "format": "prettier --write .",
+    "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm test && pnpm secrets",
+    "secrets": "node scripts/gitleaks.mjs git",
+    "prepare": "simple-git-hooks"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "node scripts/gitleaks.mjs staged"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.5",
+    "eslint": "10.17.0",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
+    "simple-git-hooks": "2.14.0",
+    "turbo": "2.11.14",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0"
+  }
+}
