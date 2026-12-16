@@ -50,6 +50,10 @@ Phase 1 (harness trial and vendoring) has started.
   [`docs/notes/dsh-telemetry.md`](notes/dsh-telemetry.md). There are five paths. The
   anonymous ID header has no off switch, so the first dsh run must use the patched fork or a
   stripping proxy.
+- Done: plain dsh 0.3.0-rc.3 ran a real task against DeepSeek's API, contained in Docker
+  behind a proxy that strips its telemetry ([`scripts/dsh-trial/`](../scripts/dsh-trial/README.md)).
+  The first real request already had the telemetry removed. One run meant for the mock went
+  to the real API because of a Compose quirk, now documented; its telemetry was stripped too.
 - Next: decide what to vendor (dsh is a ~488 MB monorepo; only the host-side packages Lurad
   needs should come in), pin the commit in a decision record, remove the five paths, write
   the no-telemetry test against a mock model server, and write

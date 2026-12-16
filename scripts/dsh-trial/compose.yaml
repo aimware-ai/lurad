@@ -1,0 +1,51 @@
+# DeepSeek Harness trial: dsh runs on `trial-internal`, a network with no internet access.
+# Its only way out is the proxy, which strips dsh's telemetry and holds the real API key.
+#
+#   docker compose -f scripts/dsh-trial/compose.yaml --env-file .env up -d proxy
+#   docker compose -f scripts/dsh-trial/compose.yaml --env-file .env run --rm --no-deps dsh \
+#     --profile headless "<task>"
+#
+# Always pass --no-deps to run: without it, Compose recreates the proxy from the current
+# environment, which silently resets TRIAL_PROXY_MODE (mock) to forward.
+name: lurad-dsh-trial
+
+networks:
+  trial-internal:
+    internal: true
+  trial-egress: {}
+
+services:
+  proxy:
+    image: node:24-bookworm-slim
+    container_name: lurad-dsh-trial-proxy
+    command: ['node', '/app/proxy.mjs']
+    environment:
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      TRIAL_PROXY_MODE: ${TRIAL_PROXY_MODE:-forward}
+      TRIAL_LOG_DIR: /logs
+    volumes:
+      - ./proxy.mjs:/app/proxy.mjs:ro
+      - ./out:/logs
+    networks:
+      trial-internal:
+        aliases: [proxy]
+      trial-egress: {}
+
+  dsh:
+    build:
+      context: .
+      dockerfile: Dockerfile.dsh
+    image: lurad-dsh-trial:0.3.0-rc.3
+    depends_on: [proxy]
+    environment:
+      # A dummy key: the real one never enters this container.
+      DEEPSEEK_API_KEY: lurad-trial-placeholder
+      DEEPSEEK_BASE_URL: http://proxy:8080/anthropic
+      HTTP_PROXY: http://proxy:8080
+      HTTPS_PROXY: http://proxy:8080
+      NO_PROXY: proxy
+      NODE_USE_ENV_PROXY: '1'
+      DSH_TELEMETRY_MODE: DISABLED
+    volumes:
+      - ./workspace:/workspace
+    networks: [trial-internal]
