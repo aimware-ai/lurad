@@ -11,7 +11,7 @@ interface Resource {
 
 export interface ExecCall {
   readonly args: readonly string[];
-  readonly stdin: string | undefined;
+  readonly stdin: string | Uint8Array | undefined;
 }
 
 function labelsOf(args: readonly string[]): Record<string, string> {
@@ -45,9 +45,11 @@ export class FakeDocker implements DockerCli {
   readonly runs: (readonly string[])[] = [];
   /** Make the next command whose args start with this prefix fail. */
   failNext: readonly string[] | undefined;
+  /** Make every command this matches fail. */
+  failWhen: ((args: readonly string[]) => boolean) | undefined;
   #next = 0;
 
-  run(args: readonly string[], options?: { stdin?: string }): Promise<DockerResult> {
+  run(args: readonly string[], options?: { stdin?: string | Uint8Array }): Promise<DockerResult> {
     return Promise.resolve(this.#handle(args, options?.stdin));
   }
 
@@ -60,12 +62,13 @@ export class FakeDocker implements DockerCli {
     return { code: 0, stdout, stderr: '' };
   }
 
-  #handle(args: readonly string[], stdin: string | undefined): DockerResult {
+  #handle(args: readonly string[], stdin: string | Uint8Array | undefined): DockerResult {
     const fail = this.failNext;
     if (fail?.every((part, index) => args[index] === part) === true) {
       this.failNext = undefined;
       return { code: 125, stdout: '', stderr: 'simulated failure' };
     }
+    if (this.failWhen?.(args) === true) return { code: 3, stdout: '', stderr: 'simulated failure' };
     const [a, b] = args;
     const store = (map: Map<string, Resource>, name: string, running: boolean) => {
       const resource: Resource = { id: this.#id(), name, labels: labelsOf(args), running, args };
