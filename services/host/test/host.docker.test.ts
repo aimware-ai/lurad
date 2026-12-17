@@ -159,7 +159,14 @@ describe('Lurad Host end to end', () => {
     const from = agentEvents().length;
     await request({ type: 'chat.send', text: `Please scan the target. ${SCAN_MARK}` });
     const result = await waitForEvent(from, (e) => e.type === 'result');
-    expect(result).toMatchObject({ outcome: 'completed' });
+    if (result?.type === 'result' && result.outcome !== 'completed') {
+      const paths = need(model, 'the model').requests.map((r) => r.path);
+      log.warn('the scan turn did not complete', { upstreamPaths: paths });
+    }
+    // Compare the message too, so a failed turn says why.
+    expect(
+      result?.type === 'result' ? { outcome: result.outcome, message: result.message } : result,
+    ).toEqual({ outcome: 'completed', message: undefined });
     const events = agentEvents().slice(from);
 
     expect(events.some((e) => e.type === 'reasoning' && !e.final)).toBe(true);
