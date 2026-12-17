@@ -1,25 +1,33 @@
 import { describe, expect, it } from 'vitest';
 
+import type { AgentProfile } from '../src/config.js';
 import { ATTACK_BOX_NODE, buildOverlay } from '../src/overlay.js';
 
-const overlay = buildOverlay({
-  ssh: {
-    dir: 'C:\\state\\labs\\lab-1',
-    configFile: 'C:\\state\\labs\\lab-1\\config',
-    identityFile: 'C:\\state\\labs\\lab-1\\client_ed25519',
-    knownHostsFile: 'C:\\state\\labs\\lab-1\\known_hosts',
-    dshKnownHostsFile: 'C:\\state\\labs\\lab-1\\known_hosts_dsh',
-  },
-  hostKeyFingerprint: 'SHA256:abc',
-  workdir: '/home/student/work',
-  sshCommand: 'C:\\Windows\\System32\\OpenSSH\\ssh.exe',
-  sshKeygenCommand: 'ssh-keygen',
-  labPlugin: 'C:\\repo\\packages\\plugins\\dist\\lab.js',
-  bridgePlugin: '/repo/packages/plugins/dist/bridge.js',
-});
+const make = (profile: AgentProfile) =>
+  buildOverlay({
+    profile,
+    ssh: {
+      dir: 'C:\\state\\labs\\lab-1',
+      configFile: 'C:\\state\\labs\\lab-1\\config',
+      identityFile: 'C:\\state\\labs\\lab-1\\client_ed25519',
+      knownHostsFile: 'C:\\state\\labs\\lab-1\\known_hosts',
+      dshKnownHostsFile: 'C:\\state\\labs\\lab-1\\known_hosts_dsh',
+    },
+    hostKeyFingerprint: 'SHA256:abc',
+    workdir: '/home/student/work',
+    sshCommand: 'C:\\Windows\\System32\\OpenSSH\\ssh.exe',
+    sshKeygenCommand: 'ssh-keygen',
+    labPlugin: 'C:\\repo\\packages\\plugins\\dist\\lab.js',
+    bridgePlugin: '/repo/packages/plugins/dist/bridge.js',
+  });
 
+const overlay = make('lurad');
 const inserted = overlay.flatMap((entry) => ('insert' in entry ? entry.insert : []));
 const byId = (id: string) => inserted.find((entry) => entry.id === id);
+
+const baselineInserts = make('dsh-baseline').flatMap((entry) =>
+  'insert' in entry ? entry.insert : [],
+);
 
 describe('buildOverlay', () => {
   it('turns off every shell that would run on this computer', () => {
@@ -57,5 +65,23 @@ describe('buildOverlay', () => {
 
   it('is plain JSON', () => {
     expect(JSON.parse(JSON.stringify(overlay))).toEqual(overlay);
+  });
+
+  it('gives the Lurad profile no stock dsh instruction loader', () => {
+    expect(byId('agent-instructions')).toBeUndefined();
+  });
+
+  it('gives the baseline dsh its own AGENTS.md/CLAUDE.md loader, before the lab plugins', () => {
+    const baselineById = (id: string) => baselineInserts.find((entry) => entry.id === id);
+    expect(baselineById('agent-instructions')).toEqual({
+      id: 'agent-instructions',
+      name: '@deepseek-ai/dsh-agent-instructions',
+      config: { maxBytes: 65_536 },
+    });
+    const ids = baselineInserts.map((entry) => entry.id);
+    expect(ids.indexOf('agent-instructions')).toBeLessThan(ids.indexOf('lurad-lab'));
+    // Both profiles keep the same lab-safety transport.
+    expect(baselineById('exec-host-ssh')?.config).toEqual(byId('exec-host-ssh')?.config);
+    expect(baselineById('lurad-bridge')).toEqual(byId('lurad-bridge'));
   });
 });

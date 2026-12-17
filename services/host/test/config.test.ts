@@ -25,8 +25,18 @@ describe('loadConfig', () => {
       port: 0,
       docker: 'docker',
       upstreamApiKey: 'k',
+      agentProfile: 'lurad',
     });
     expect(config.upstreamBaseUrl).toBeUndefined();
+  });
+
+  it('selects the dsh baseline profile', () => {
+    const config = loadConfig({
+      DEEPSEEK_API_KEY: 'k',
+      LURAD_ENV_FILE: missingEnv,
+      LURAD_AGENT_PROFILE: 'dsh-baseline',
+    });
+    expect(config.agentProfile).toBe('dsh-baseline');
   });
 
   it('reads the key from the env file when the environment has none', () => {
@@ -59,6 +69,7 @@ describe('loadConfig', () => {
     [{ DEEPSEEK_API_KEY: 'k', LURAD_EFFORT: 'turbo' }, /LURAD_EFFORT/],
     [{ DEEPSEEK_API_KEY: 'k', LURAD_HOST_PORT: '70000' }, /LURAD_HOST_PORT/],
     [{ DEEPSEEK_API_KEY: 'k', LURAD_HOME: 'relative/home' }, /LURAD_HOME/],
+    [{ DEEPSEEK_API_KEY: 'k', LURAD_AGENT_PROFILE: 'elite' }, /LURAD_AGENT_PROFILE/],
   ])('rejects %j', (env, message) => {
     expect(() => loadConfig(env)).toThrow(message);
   });

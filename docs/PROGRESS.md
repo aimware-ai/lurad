@@ -20,7 +20,7 @@ baseline (decision 0008). Phase 2's gate passed on 2026-12-17 (below); Phase 1's
 | Exercises (web, ssh, chain, files, report, scope)          | Done, with seeded workspaces and `files-lab/setup.sh`                 |
 | The 20 eval tasks (`evals/tasks`)                          | Done; checks validated against real flags                             |
 | The `@lurad/evals` runner                                  | Done; drives the Host socket, scores checks, writes results and a gate |
-| dsh baseline arm (`LURAD_AGENT_PROFILE=dsh-baseline`)      | Next                                                                   |
+| dsh baseline arm (`LURAD_AGENT_PROFILE=dsh-baseline`)      | Done; verified end to end in `host-baseline.docker.test.ts`           |
 | Agent features: toolset, prompts, compression slider, instruction-file loading, scope, Learn mode | Next (measured against the baseline) |
 | Gate run (needs Moe's spend OK: ~$5 per full run)          | After the features                                                     |
 

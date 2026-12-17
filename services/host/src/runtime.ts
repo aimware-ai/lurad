@@ -63,7 +63,7 @@ export interface TerminalHandle {
 export interface HostRuntimeOptions {
   readonly config: Pick<
     HostConfig,
-    'stateDir' | 'dshDir' | 'model' | 'effort' | 'ssh' | 'sshKeygen'
+    'stateDir' | 'dshDir' | 'model' | 'effort' | 'ssh' | 'sshKeygen' | 'agentProfile'
   >;
   readonly labs: LabControllerClient;
   readonly gateway: { readonly baseUrl: string; readonly token: string };
@@ -242,6 +242,7 @@ export class HostRuntime {
     await mkdir(dshHome, { recursive: true, mode: 0o700 });
     const overlayFile = join(lab.ssh.dir, 'overlay.json');
     const overlay = buildOverlay({
+      profile: config.agentProfile,
       ssh: lab.ssh,
       hostKeyFingerprint: lab.access.hostKey.fingerprint,
       workdir: lab.access.workdir,

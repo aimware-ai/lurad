@@ -31,6 +31,7 @@ async function setup() {
     config: {
       stateDir: mkdtempSync(join(tmpdir(), 'lurad-server-')),
       dshDir: '/dsh',
+      agentProfile: 'lurad',
       model: 'deepseek-flash',
       effort: 'high',
       ssh: 'ssh',

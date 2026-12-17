@@ -29,11 +29,21 @@ Lurad they go through Mirsad).
 
 Option 3, and the eval suite is built before the Phase 3 features.
 
-- **Baseline arm (`dsh`).** dsh's `headless` profile: its system prompt, its tools, its
-  instruction loading (AGENTS.md, CLAUDE.md) and its compaction. Changed only to be safe and
-  able to work: local shells off and the lab's SSH execution host on (as in Phase 2's overlay),
-  `lurad-lab` binding every call to the lab, and dsh's own web tools off. The Host runs it when
+- **Baseline arm (`dsh`).** Plain dsh: its system prompt, its tools, its instruction loading
+  (AGENTS.md, CLAUDE.md) and its compaction, with none of Lurad's Phase 3 additions. Changed
+  only to be safe and able to work: local shells off and the lab's SSH execution host on (as in
+  Phase 2's overlay), and `lurad-lab` binding every call to the lab. The Host runs it when
   started with `LURAD_AGENT_PROFILE=dsh-baseline`, which only the eval runner sets.
+
+  _Implementation (2026-12-17)._ Both arms keep the same `sdk-minimal` profile and the same
+  lab-safety overlay, so the Host↔dsh transport and the eval runner drive each identically — the
+  SDK JSON-RPC server the Host relies on is part of `sdk-minimal`, which dsh's `headless` profile
+  would replace. `sdk-minimal` carries no instruction loader, so the baseline adds dsh's stock
+  `agent-instructions` (its own `AGENTS.md`/`CLAUDE.md` loading; `lurad-lab` pins the session to
+  the lab, so it reads them from the lab workspace). `sdk-minimal` also carries no web tools, so
+  "dsh's web tools off" holds by construction. The Lurad arm gets its own loader and features
+  (Phase 3, step 6) on the same base instead. `host-baseline.docker.test.ts` runs the baseline
+  end to end against the real harness with the scripted model.
 - **Lurad arm (`lurad`).** The Host as shipped, so every Phase 3 feature shows up in the score
   as it lands.
 - **Same everything else.** Same model (`deepseek-flash`), effort (high), sampling, gateway,

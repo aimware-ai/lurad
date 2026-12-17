@@ -21,6 +21,7 @@ function setup() {
     config: {
       stateDir,
       dshDir: '/dsh',
+      agentProfile: 'lurad',
       model: 'deepseek-flash',
       effort: 'high',
       ssh: 'ssh',

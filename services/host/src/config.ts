@@ -10,6 +10,9 @@
  * - `LURAD_DOCKER` (default `docker`), `LURAD_SSH` and `LURAD_SSH_KEYGEN` (default: Windows'
  *   own OpenSSH on Windows when present, else `ssh` and `ssh-keygen` from PATH).
  * - `LURAD_GATEWAY_UPSTREAM_URL`: passed to the gateway (tests point it at a local fake).
+ * - `LURAD_AGENT_PROFILE` (default `lurad`): which agent to run. `lurad` is the Host as shipped;
+ *   `dsh-baseline` runs plain dsh under the same lab-safety transport, for the Phase 3 eval
+ *   baseline (decision 0008). Set only by the eval runner.
  */
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -21,8 +24,17 @@ import type { Effort } from '@lurad/protocol';
 
 import { readEnvFile } from './env.js';
 
+/**
+ * Which agent the Host runs. `lurad` is the Host as shipped (Lurad's own prompts, tools and
+ * context handling). `dsh-baseline` runs plain dsh under the same transport and lab-safety
+ * overlay, so the Phase 3 gate compares Lurad's additions against stock dsh on equal footing.
+ */
+export const AGENT_PROFILES = ['lurad', 'dsh-baseline'] as const;
+export type AgentProfile = (typeof AGENT_PROFILES)[number];
+
 export interface HostConfig {
   readonly repoRoot: string;
+  readonly agentProfile: AgentProfile;
   /** Where the Host keeps lab keys, dsh's home and per-lab working folders. */
   readonly stateDir: string;
   readonly dshDir: string;
@@ -83,8 +95,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): HostConfig {
   }
   const upstreamBaseUrl = env.LURAD_GATEWAY_UPSTREAM_URL;
 
+  const agentProfile = env.LURAD_AGENT_PROFILE ?? 'lurad';
+  if (!(AGENT_PROFILES as readonly string[]).includes(agentProfile)) {
+    throw new Error(`LURAD_AGENT_PROFILE must be one of ${AGENT_PROFILES.join(', ')}`);
+  }
+
   return {
     repoRoot,
+    agentProfile: agentProfile as AgentProfile,
     stateDir: join(home, 'host'),
     dshDir:
       env.LURAD_DSH_DIR !== undefined && env.LURAD_DSH_DIR !== ''
