@@ -1,0 +1,65 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { loadConfig, REPO_ROOT } from '../src/config.js';
+
+const dir = mkdtempSync(join(tmpdir(), 'lurad-host-config-'));
+const envFile = join(dir, '.env');
+writeFileSync(envFile, 'DEEPSEEK_API_KEY=from-file\n');
+const missingEnv = join(dir, 'none.env');
+
+describe('loadConfig', () => {
+  it('finds the repo root and uses repo defaults', () => {
+    expect(REPO_ROOT).toBe(resolve(import.meta.dirname, '..', '..', '..'));
+    const config = loadConfig({ DEEPSEEK_API_KEY: 'k', LURAD_ENV_FILE: missingEnv });
+    expect(config).toMatchObject({
+      repoRoot: REPO_ROOT,
+      stateDir: join(homedir(), '.lurad', 'host'),
+      dshDir: join(REPO_ROOT, 'vendor', 'dsh'),
+      labsDir: join(REPO_ROOT, 'labs'),
+      model: 'deepseek-flash',
+      effort: 'high',
+      port: 0,
+      docker: 'docker',
+      upstreamApiKey: 'k',
+    });
+    expect(config.upstreamBaseUrl).toBeUndefined();
+  });
+
+  it('reads the key from the env file when the environment has none', () => {
+    expect(loadConfig({ LURAD_ENV_FILE: envFile }).upstreamApiKey).toBe('from-file');
+  });
+
+  it('takes overrides', () => {
+    const home = join(dir, 'home');
+    const config = loadConfig({
+      DEEPSEEK_API_KEY: 'k',
+      LURAD_HOME: home,
+      LURAD_EFFORT: 'max',
+      LURAD_MODEL: 'm',
+      LURAD_HOST_PORT: '4567',
+      LURAD_SSH: 'myssh',
+      LURAD_GATEWAY_UPSTREAM_URL: 'http://127.0.0.1:9/anthropic',
+    });
+    expect(config).toMatchObject({
+      stateDir: join(home, 'host'),
+      effort: 'max',
+      model: 'm',
+      port: 4567,
+      ssh: 'myssh',
+      upstreamBaseUrl: 'http://127.0.0.1:9/anthropic',
+    });
+  });
+
+  it.each([
+    [{ LURAD_ENV_FILE: missingEnv }, /DEEPSEEK_API_KEY/],
+    [{ DEEPSEEK_API_KEY: 'k', LURAD_EFFORT: 'turbo' }, /LURAD_EFFORT/],
+    [{ DEEPSEEK_API_KEY: 'k', LURAD_HOST_PORT: '70000' }, /LURAD_HOST_PORT/],
+    [{ DEEPSEEK_API_KEY: 'k', LURAD_HOME: 'relative/home' }, /LURAD_HOME/],
+  ])('rejects %j', (env, message) => {
+    expect(() => loadConfig(env)).toThrow(message);
+  });
+});

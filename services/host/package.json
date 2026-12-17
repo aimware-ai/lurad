@@ -1,0 +1,44 @@
+{
+  "name": "@lurad/host",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Lurad Host: the agent loop on the vendored DeepSeek Harness, pinned to the student's lab, served to the window over an authenticated local socket",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./main": "./dist/main.js"
+  },
+  "bin": {
+    "lurad-host": "./dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:docker": "vitest run --config vitest.docker.config.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@lurad/gateway": "workspace:*",
+    "@lurad/lab-controller": "workspace:*",
+    "@lurad/log": "workspace:*",
+    "@lurad/plugins": "workspace:*",
+    "@lurad/protocol": "workspace:*",
+    "ssh2": "1.17.0",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/ssh2": "1.15.6",
+    "@types/ws": "8.18.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

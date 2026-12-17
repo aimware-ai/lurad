@@ -4,6 +4,9 @@ packages:
   - packages/*
 allowBuilds:
   simple-git-hooks: false
+  # Optional native speed-ups for ssh2 (services/host); ssh2 falls back to pure JavaScript.
+  cpu-features: false
+  ssh2: false
 minimumReleaseAgeExclude:
   - '@turbo/darwin-64@2.11.16'
   - '@turbo/darwin-arm64@2.11.16'

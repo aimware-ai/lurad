@@ -1,0 +1,434 @@
+/**
+ * The Host's core: one student lab at a time, one agent runtime (dsh) bound to it, the terminals
+ * open in it, and the state and events the window renders.
+ *
+ * Starting a lab reuses a running lab of the same exercise (the student's work stays), or asks
+ * the Lab Controller for a new one; then it writes the lab's SSH files, starts dsh with Lurad's
+ * overlay and opens a fresh conversation. Every operation that changes the lab runs one at a time.
+ */
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import type { Logger } from '@lurad/log';
+import type {
+  AgentEvent,
+  ExerciseSummary,
+  HostErrorCode,
+  HostMessage,
+  HostState,
+  LabAccess,
+  LabSummary,
+} from '@lurad/protocol';
+
+import { fromSessionEvent, StreamTranslator } from './agent-events.js';
+import type { HostConfig } from './config.js';
+import { DshProcess } from './dsh.js';
+import type { DshStartOptions } from './dsh.js';
+import { LabApiError } from './lab-client.js';
+import type { LabControllerClient } from './lab-client.js';
+import { buildOverlay } from './overlay.js';
+import { removeLabSshFiles, writeLabSshFiles } from './ssh-files.js';
+import type { LabSshFiles } from './ssh-files.js';
+import { LabTerminal } from './terminal.js';
+import type { TerminalCallbacks, TerminalSize } from './terminal.js';
+
+/** A failure the window is told about, with a code it can act on. */
+export class HostOperationError extends Error {
+  override readonly name = 'HostOperationError';
+  constructor(
+    readonly code: HostErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** What the runtime needs from a dsh process (the real one, or a test double). */
+export interface AgentProcess {
+  readonly running: boolean;
+  prompt(sessionId: string, text: string): Promise<void>;
+  cancel(sessionId: string): Promise<boolean>;
+  stop(): Promise<void>;
+}
+
+export interface TerminalHandle {
+  write(data: string): void;
+  resize(size: TerminalSize): void;
+  pause(): void;
+  resume(): void;
+  close(): void;
+}
+
+export interface HostRuntimeOptions {
+  readonly config: Pick<
+    HostConfig,
+    'stateDir' | 'dshDir' | 'model' | 'effort' | 'ssh' | 'sshKeygen'
+  >;
+  readonly labs: LabControllerClient;
+  readonly gateway: { readonly baseUrl: string; readonly token: string };
+  /** Absolute paths of the built `lurad-lab` and `lurad-bridge` plugins. */
+  readonly plugins: { readonly lab: string; readonly bridge: string };
+  readonly log: Logger;
+  readonly startAgent?: (options: DshStartOptions) => Promise<AgentProcess>;
+  readonly openTerminal?: (
+    access: LabAccess,
+    size: TerminalSize,
+    callbacks: TerminalCallbacks,
+    log: Logger,
+  ) => Promise<TerminalHandle>;
+}
+
+interface ActiveLab {
+  readonly summary: LabSummary;
+  readonly access: LabAccess;
+  readonly ssh: LabSshFiles;
+}
+
+const MAX_TERMINALS = 8;
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export class HostRuntime {
+  readonly #options: HostRuntimeOptions;
+  readonly #log: Logger;
+  readonly #listeners = new Set<(message: HostMessage) => void>();
+  readonly #terminals = new Map<string, { owner: string; handle: TerminalHandle }>();
+  readonly #stream = new StreamTranslator();
+  #state: HostState;
+  #lab: ActiveLab | undefined;
+  #agent: AgentProcess | undefined;
+  #sessionId: string | undefined;
+  /** The lab change in progress, if any; `close()` waits for it. */
+  #queue: Promise<unknown> = Promise.resolve();
+  #changing = false;
+  #nextTerminal = 1;
+  #closed = false;
+
+  constructor(options: HostRuntimeOptions) {
+    this.#options = options;
+    this.#log = options.log;
+    this.#state = {
+      lab: { phase: 'none' },
+      agent: { phase: 'offline', model: options.config.model, effort: options.config.effort },
+    };
+  }
+
+  get state(): HostState {
+    return this.#state;
+  }
+
+  subscribe(listener: (message: HostMessage) => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  #emit(message: HostMessage): void {
+    for (const listener of this.#listeners) {
+      try {
+        listener(message);
+      } catch (error) {
+        this.#log.error('a listener failed', { error });
+      }
+    }
+  }
+
+  /**
+   * Replace the lab state and/or merge into the agent state, then tell every client. An agent
+   * update that does not set `error` clears the previous one.
+   */
+  #setState(
+    lab: HostState['lab'] | undefined,
+    agent: Partial<HostState['agent']> | undefined,
+  ): void {
+    let nextAgent: HostState['agent'] = this.#state.agent;
+    if (agent !== undefined) {
+      const { model, effort, phase } = { ...this.#state.agent, ...agent };
+      nextAgent =
+        agent.error === undefined
+          ? { model, effort, phase }
+          : { model, effort, phase, error: agent.error };
+    }
+    this.#state = { lab: lab ?? this.#state.lab, agent: nextAgent };
+    this.#emit({ type: 'state', state: this.#state });
+  }
+
+  /** Run lab-changing operations one at a time; a caller arriving mid-operation is refused. */
+  #exclusive<T>(operation: () => Promise<T>): Promise<T> {
+    // The flag is set before the operation's first await, so a call made in the same tick is
+    // refused too (the lab phase only changes once the operation has begun).
+    if (this.#changing) {
+      return Promise.reject(
+        new HostOperationError('busy', 'the lab is being changed; wait for it to finish'),
+      );
+    }
+    this.#changing = true;
+    const run = (async () => {
+      try {
+        return await operation();
+      } finally {
+        this.#changing = false;
+      }
+    })();
+    this.#queue = run.catch(() => undefined);
+    return run;
+  }
+
+  async exercises(): Promise<ExerciseSummary[]> {
+    try {
+      return await this.#options.labs.exercises();
+    } catch (error) {
+      throw new HostOperationError('lab_failed', describe(error));
+    }
+  }
+
+  /** Bring up the lab for `exercise` and an agent bound to it. */
+  startLab(exercise: string): Promise<LabSummary> {
+    return this.#exclusive(async () => {
+      if (this.#closed) throw new HostOperationError('internal', 'the Host is shutting down');
+      const current = this.#lab;
+      if (current !== undefined && current.summary.exercise !== exercise) {
+        throw new HostOperationError(
+          'busy',
+          `the lab for "${current.summary.exercise}" is open; delete it first`,
+        );
+      }
+      if (current !== undefined && this.#agent?.running === true) return current.summary;
+
+      this.#setState({ phase: 'starting' }, { phase: 'starting' });
+      try {
+        const lab = current ?? (await this.#openLab(exercise));
+        this.#lab = lab;
+        await this.#startAgent(lab);
+        this.#setState({ phase: 'ready', summary: lab.summary }, { phase: 'idle' });
+        return lab.summary;
+      } catch (error) {
+        const message = describe(error);
+        this.#log.error('lab start failed', { exercise, error });
+        this.#setState(
+          this.#lab === undefined
+            ? { phase: 'failed', error: message }
+            : { phase: 'failed', summary: this.#lab.summary, error: message },
+          { phase: 'failed', error: message },
+        );
+        throw new HostOperationError(
+          error instanceof LabApiError ? 'lab_failed' : 'agent_failed',
+          message,
+        );
+      }
+    });
+  }
+
+  async #openLab(exercise: string): Promise<ActiveLab> {
+    const labs = this.#options.labs;
+    const existing = (await labs.labs()).find(
+      (lab) => lab.exercise === exercise && lab.status === 'running',
+    );
+    const summary = existing ?? (await labs.create(exercise));
+    if (existing !== undefined)
+      this.#log.info('reusing running lab', { labId: existing.id, exercise });
+    const access = await labs.access(summary.id);
+    const ssh = await writeLabSshFiles(join(this.#options.config.stateDir, 'labs'), access);
+    return { summary, access, ssh };
+  }
+
+  async #startAgent(lab: ActiveLab): Promise<void> {
+    const { config } = this.#options;
+    const localCwd = join(lab.ssh.dir, 'local');
+    const dshHome = join(config.stateDir, 'dsh-home');
+    await mkdir(localCwd, { recursive: true, mode: 0o700 });
+    await mkdir(dshHome, { recursive: true, mode: 0o700 });
+    const overlayFile = join(lab.ssh.dir, 'overlay.json');
+    const overlay = buildOverlay({
+      ssh: lab.ssh,
+      hostKeyFingerprint: lab.access.hostKey.fingerprint,
+      workdir: lab.access.workdir,
+      sshCommand: config.ssh,
+      sshKeygenCommand: config.sshKeygen,
+      labPlugin: this.#options.plugins.lab,
+      bridgePlugin: this.#options.plugins.bridge,
+    });
+    await writeFile(overlayFile, `${JSON.stringify(overlay, null, 2)}\n`, { mode: 0o600 });
+
+    const sessionId = `session-${randomUUID().replaceAll('-', '')}`;
+    this.#stream.clear();
+    const start =
+      this.#options.startAgent ?? ((options: DshStartOptions) => DshProcess.start(options));
+    // The event handlers ignore a process once it is no longer the current one.
+    const self: { agent?: AgentProcess } = {};
+    const agent = await start({
+      dshDir: config.dshDir,
+      overlayFile,
+      localCwd,
+      dshHome,
+      gatewayBaseUrl: this.#options.gateway.baseUrl,
+      gatewayToken: this.#options.gateway.token,
+      model: config.model,
+      effort: config.effort,
+      expectGuard: { host: 'lab', cwd: lab.access.workdir },
+      log: this.#log.child({ component: 'dsh', labId: lab.summary.id }),
+      events: {
+        sessionEvent: (id, event) => {
+          if (id !== this.#sessionId) return;
+          for (const agentEvent of fromSessionEvent(event)) {
+            this.#stream.observe(agentEvent);
+            this.#emitAgent(agentEvent);
+          }
+        },
+        status: (id, status) => {
+          if (id === this.#sessionId && this.#agent !== undefined && this.#agent === self.agent)
+            this.#setState(undefined, { phase: status === 'running' ? 'running' : 'idle' });
+        },
+        stream: (message) => {
+          if (message.sessionId !== this.#sessionId) return;
+          const event = this.#stream.translate(message);
+          if (event !== undefined) this.#emitAgent(event);
+        },
+        exit: (code) => {
+          if (self.agent === undefined || this.#agent !== self.agent || this.#closed) return;
+          this.#agent = undefined;
+          this.#log.error('the agent runtime stopped unexpectedly', { code });
+          this.#setState(undefined, {
+            phase: 'failed',
+            error: 'the agent runtime stopped; start the lab again to restart it',
+          });
+        },
+      },
+    });
+    self.agent = agent;
+    this.#agent = agent;
+    this.#sessionId = sessionId;
+  }
+
+  #emitAgent(event: AgentEvent): void {
+    this.#emit({ type: 'agent', event });
+  }
+
+  /** Delete the open lab, its agent and its terminals. */
+  deleteLab(): Promise<void> {
+    return this.#exclusive(async () => {
+      const lab = this.#lab;
+      if (lab === undefined) throw new HostOperationError('no_lab', 'no lab is open');
+      this.#setState({ phase: 'deleting', summary: lab.summary }, undefined);
+      await this.#stopAgent();
+      for (const id of [...this.#terminals.keys()]) this.closeTerminal(id);
+      try {
+        await this.#options.labs.delete(lab.summary.id);
+      } catch (error) {
+        if (!(error instanceof LabApiError && error.code === 'not_found')) {
+          const message = describe(error);
+          this.#setState({ phase: 'failed', summary: lab.summary, error: message }, undefined);
+          throw new HostOperationError('lab_failed', message);
+        }
+      }
+      await removeLabSshFiles(join(this.#options.config.stateDir, 'labs'), lab.summary.id);
+      this.#lab = undefined;
+      this.#setState({ phase: 'none' }, { phase: 'offline' });
+    });
+  }
+
+  async #stopAgent(): Promise<void> {
+    const agent = this.#agent;
+    this.#agent = undefined;
+    this.#sessionId = undefined;
+    if (agent !== undefined) await agent.stop();
+  }
+
+  #ready(): { lab: ActiveLab; agent: AgentProcess; sessionId: string } {
+    const lab = this.#lab;
+    const agent = this.#agent;
+    const sessionId = this.#sessionId;
+    if (this.#state.lab.phase !== 'ready' || lab === undefined)
+      throw new HostOperationError('no_lab', 'start a lab first');
+    if (agent === undefined || !agent.running || sessionId === undefined) {
+      throw new HostOperationError('agent_failed', 'the agent is not running; start the lab again');
+    }
+    return { lab, agent, sessionId };
+  }
+
+  /** Give the agent a message; it starts a turn now or after the current one. */
+  async send(text: string): Promise<void> {
+    const { agent, sessionId } = this.#ready();
+    try {
+      await agent.prompt(sessionId, text);
+    } catch (error) {
+      throw new HostOperationError('agent_failed', describe(error));
+    }
+  }
+
+  /** Stop the agent's running turn. Resolves whether a turn was stopped. */
+  async stop(): Promise<boolean> {
+    const { agent, sessionId } = this.#ready();
+    return agent.cancel(sessionId);
+  }
+
+  /** Open a shell in the lab for connection `owner`; returns the terminal's id. */
+  async openTerminal(
+    owner: string,
+    size: TerminalSize,
+    callbacks: TerminalCallbacks,
+  ): Promise<string> {
+    const lab = this.#lab;
+    if (this.#state.lab.phase !== 'ready' || lab === undefined)
+      throw new HostOperationError('no_lab', 'start a lab first');
+    if (this.#terminals.size >= MAX_TERMINALS) {
+      throw new HostOperationError(
+        'busy',
+        `at most ${String(MAX_TERMINALS)} terminals can be open`,
+      );
+    }
+    const id = `t${String(this.#nextTerminal++)}`;
+    const open =
+      this.#options.openTerminal ??
+      ((...args: Parameters<typeof LabTerminal.open>) => LabTerminal.open(...args));
+    try {
+      const handle = await open(
+        lab.access,
+        size,
+        {
+          data: (text) => {
+            callbacks.data(text);
+          },
+          exit: (code) => {
+            this.#terminals.delete(id);
+            callbacks.exit(code);
+          },
+        },
+        this.#log.child({ component: 'terminal', terminalId: id }),
+      );
+      this.#terminals.set(id, { owner, handle });
+      return id;
+    } catch (error) {
+      throw new HostOperationError('terminal_failed', describe(error));
+    }
+  }
+
+  /** The terminal `id` if `owner` opened it. */
+  terminal(owner: string, id: string): TerminalHandle | undefined {
+    const entry = this.#terminals.get(id);
+    return entry?.owner === owner ? entry.handle : undefined;
+  }
+
+  closeTerminal(id: string): void {
+    const entry = this.#terminals.get(id);
+    if (entry === undefined) return;
+    this.#terminals.delete(id);
+    entry.handle.close();
+  }
+
+  closeTerminalsOf(owner: string): void {
+    for (const [id, entry] of this.#terminals) if (entry.owner === owner) this.closeTerminal(id);
+  }
+
+  /** Stop the agent and close terminals. The lab keeps running, to be reused next time. */
+  async close(): Promise<void> {
+    if (this.#closed) return;
+    this.#closed = true;
+    for (const id of [...this.#terminals.keys()]) this.closeTerminal(id);
+    await this.#queue;
+    await this.#stopAgent();
+    this.#listeners.clear();
+  }
+}

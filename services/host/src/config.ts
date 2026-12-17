@@ -1,0 +1,111 @@
+/**
+ * The Host's configuration, from environment variables with defaults that work in this repo.
+ *
+ * - `LURAD_HOME` (default `~/.lurad`): per-user state; the Host keeps its own under `host/`.
+ * - `LURAD_ENV_FILE` (default `<repo>/.env`): where `DEEPSEEK_API_KEY` is read from when it is
+ *   not already set in the environment.
+ * - `LURAD_MODEL` (default `deepseek-flash`) and `LURAD_EFFORT` (`off`, `low`, `high` default, `max`).
+ * - `LURAD_HOST_PORT` (default 0, any free port).
+ * - `LURAD_DSH_DIR` (default `<repo>/vendor/dsh`), `LURAD_LABS_DIR` (default `<repo>/labs`).
+ * - `LURAD_DOCKER` (default `docker`), `LURAD_SSH` and `LURAD_SSH_KEYGEN` (default: Windows'
+ *   own OpenSSH on Windows when present, else `ssh` and `ssh-keygen` from PATH).
+ * - `LURAD_GATEWAY_UPSTREAM_URL`: passed to the gateway (tests point it at a local fake).
+ */
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { EFFORTS } from '@lurad/protocol';
+import type { Effort } from '@lurad/protocol';
+
+import { readEnvFile } from './env.js';
+
+export interface HostConfig {
+  readonly repoRoot: string;
+  /** Where the Host keeps lab keys, dsh's home and per-lab working folders. */
+  readonly stateDir: string;
+  readonly dshDir: string;
+  readonly labsDir: string;
+  readonly model: string;
+  readonly effort: Effort;
+  readonly port: number;
+  readonly docker: string;
+  readonly ssh: string;
+  readonly sshKeygen: string;
+  readonly upstreamApiKey: string;
+  readonly upstreamBaseUrl?: string;
+}
+
+/** `services/host/dist/config.js` is three levels below the repo root. */
+export const REPO_ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
+
+function absolute(value: string, name: string): string {
+  if (!isAbsolute(value)) throw new Error(`${name} must be an absolute path`);
+  return value;
+}
+
+function defaultSsh(tool: 'ssh' | 'ssh-keygen', env: NodeJS.ProcessEnv): string {
+  if (process.platform === 'win32') {
+    const root = env.SystemRoot ?? 'C:\\Windows';
+    const bundled = join(root, 'System32', 'OpenSSH', `${tool}.exe`);
+    if (existsSync(bundled)) return bundled;
+  }
+  return tool;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): HostConfig {
+  const repoRoot = REPO_ROOT;
+  const home =
+    env.LURAD_HOME !== undefined && env.LURAD_HOME !== ''
+      ? absolute(env.LURAD_HOME, 'LURAD_HOME')
+      : join(homedir(), '.lurad');
+  const envFile =
+    env.LURAD_ENV_FILE !== undefined && env.LURAD_ENV_FILE !== ''
+      ? absolute(env.LURAD_ENV_FILE, 'LURAD_ENV_FILE')
+      : join(repoRoot, '.env');
+
+  const effort = env.LURAD_EFFORT ?? 'high';
+  if (!(EFFORTS as readonly string[]).includes(effort)) {
+    throw new Error(`LURAD_EFFORT must be one of ${EFFORTS.join(', ')}`);
+  }
+  const portText = env.LURAD_HOST_PORT ?? '';
+  const port = portText === '' ? 0 : Number(portText);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error('LURAD_HOST_PORT must be 0 to 65535');
+  }
+
+  const fromFile =
+    env.DEEPSEEK_API_KEY !== undefined && env.DEEPSEEK_API_KEY !== '' ? {} : readEnvFile(envFile);
+  const upstreamApiKey = env.DEEPSEEK_API_KEY ?? fromFile.DEEPSEEK_API_KEY ?? '';
+  if (upstreamApiKey === '') {
+    throw new Error(`DEEPSEEK_API_KEY is not set in the environment or in ${envFile}`);
+  }
+  const upstreamBaseUrl = env.LURAD_GATEWAY_UPSTREAM_URL;
+
+  return {
+    repoRoot,
+    stateDir: join(home, 'host'),
+    dshDir:
+      env.LURAD_DSH_DIR !== undefined && env.LURAD_DSH_DIR !== ''
+        ? absolute(env.LURAD_DSH_DIR, 'LURAD_DSH_DIR')
+        : join(repoRoot, 'vendor', 'dsh'),
+    labsDir:
+      env.LURAD_LABS_DIR !== undefined && env.LURAD_LABS_DIR !== ''
+        ? absolute(env.LURAD_LABS_DIR, 'LURAD_LABS_DIR')
+        : join(repoRoot, 'labs'),
+    model:
+      env.LURAD_MODEL !== undefined && env.LURAD_MODEL !== '' ? env.LURAD_MODEL : 'deepseek-flash',
+    effort: effort as Effort,
+    port,
+    docker: env.LURAD_DOCKER !== undefined && env.LURAD_DOCKER !== '' ? env.LURAD_DOCKER : 'docker',
+    ssh:
+      env.LURAD_SSH !== undefined && env.LURAD_SSH !== '' ? env.LURAD_SSH : defaultSsh('ssh', env),
+    sshKeygen:
+      env.LURAD_SSH_KEYGEN !== undefined && env.LURAD_SSH_KEYGEN !== ''
+        ? env.LURAD_SSH_KEYGEN
+        : defaultSsh('ssh-keygen', env),
+    upstreamApiKey,
+    ...(upstreamBaseUrl !== undefined && upstreamBaseUrl !== '' ? { upstreamBaseUrl } : {}),
+  };
+}
