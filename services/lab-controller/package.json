@@ -9,7 +9,8 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./main": "./dist/main.js"
   },
   "bin": {
     "lurad-lab-controller": "./dist/main.js"

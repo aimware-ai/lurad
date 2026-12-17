@@ -10,3 +10,28 @@ export type {
   LabStatus,
   LabSummary,
 } from './lab.js';
+export {
+  ClientMessageError,
+  EFFORTS,
+  HOST_LIMITS,
+  HOST_PROTOCOL_VERSION,
+  HOST_SOCKET_PATH,
+  parseClientMessage,
+  parseHostMessage,
+} from './host.js';
+export type {
+  AgentEvent,
+  AgentPhase,
+  ClientMessage,
+  ClientNotice,
+  ClientRequest,
+  Effort,
+  ExercisesResult,
+  HostError,
+  HostErrorCode,
+  HostMessage,
+  HostReply,
+  HostState,
+  LabPhase,
+  TerminalOpenResult,
+} from './host.js';

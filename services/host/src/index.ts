@@ -1,0 +1,16 @@
+export { fromSessionEvent, StreamTranslator } from './agent-events.js';
+export { loadConfig, REPO_ROOT } from './config.js';
+export type { HostConfig } from './config.js';
+export { checkDshInstall, DshError, DshProcess } from './dsh.js';
+export type { DshSessionEvent, DshStartOptions } from './dsh.js';
+export { childEnv, readEnvFile } from './env.js';
+export { LabApiError, LabControllerClient } from './lab-client.js';
+export { buildOverlay } from './overlay.js';
+export { HostOperationError, HostRuntime } from './runtime.js';
+export type { AgentProcess, HostRuntimeOptions, TerminalHandle } from './runtime.js';
+export { MIN_TOKEN_LENGTH, startHostServer } from './server.js';
+export type { HostServer } from './server.js';
+export { sshConfigText, writeLabSshFiles } from './ssh-files.js';
+export { startHost } from './start.js';
+export type { RunningHost, StartHostOptions } from './start.js';
+export { LabTerminal, sshFingerprint } from './terminal.js';

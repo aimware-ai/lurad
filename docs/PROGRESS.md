@@ -1,11 +1,27 @@
 # Lurad progress
 
-Updated: 2026-12-16
+Updated: 2026-12-17
 
 ## Current phase
 
-**Phase 1: harness trial and vendoring.** Exit check passed on 2026-12-16 (below). Next:
-Phase 2. Phase 0's exit check passed on 2026-12-16.
+**Phase 2: skeleton, hello lab.** In progress. Gate: the agent runs a scan inside the lab and
+the result streams into the window. Phase 1's exit check passed on 2026-12-16 (below), Phase
+0's on 2026-12-16.
+
+### Phase 2 status (2026-12-17)
+
+| Part                                                     | State                                                                                           |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Lab access design                                        | Done: [decision 0005](decisions/0005-lab-access-and-docker-backend.md)                          |
+| Lab images, `hello-lab`, Lab Controller (Docker backend) | Done, merged (PR #7); `pnpm test:labs` in CI                                                    |
+| Model gateway (DeepSeek Messages API, fixed sampling)    | Done, merged (PR #7)                                                                            |
+| Lurad Host on dsh, lab and bridge plugins, window socket | Done: [decision 0006](decisions/0006-host-process-and-window-socket.md); `pnpm test:host` in CI |
+| `packages/ui` on UIArc with Lurad tokens                 | Next                                                                                            |
+| Electron window: chat and terminal                       | Next                                                                                            |
+
+Checked by hand on 2026-12-17 with the real DeepSeek API through the gateway: the agent ran
+`nmap -sT` in hello-lab's attack box, found 8080 open, and its reasoning, text and tool calls
+streamed live over the window socket; Stop ended a running command in about 100 ms.
 
 Org Actions billing blocks private-repo runs. By Moe's rule (2026-12-16) the repo stays
 **public while the build is in progress**, so CI runs, and goes back to private when the task
@@ -57,7 +73,8 @@ public windows were tried; GitHub refuses pushes for about 20 s after any visibi
 
 ## Next
 
-Phase 2 (desktop shell and gateway) is next.
+Phase 2: `packages/ui` on copied UIArc source with Lurad's tokens, then the Electron window
+(chat, agent events, terminal) on the Host's socket, then the gate.
 
 Phase 1 (harness trial and vendoring), done:
 

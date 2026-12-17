@@ -9,14 +9,24 @@ the Python package's `licenses/` folder) and at the source address given.
 
 ## Shipped with the app
 
-| Component                       | Version                      | Licence | Copyright                   | Source                                          |
-| ------------------------------- | ---------------------------- | ------- | --------------------------- | ----------------------------------------------- |
-| DeepSeek Harness (`vendor/dsh`) | 0.3.0-rc.3, commit `d87fa15` | MIT     | Copyright (c) 2026 DeepSeek | https://github.com/deepseek-ai/deepseek-harness |
+| Component                       | Version                      | Licence                   | Copyright                                                                                                                | Source                                          |
+| ------------------------------- | ---------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| DeepSeek Harness (`vendor/dsh`) | 0.3.0-rc.3, commit `d87fa15` | MIT                       | Copyright (c) 2026 DeepSeek                                                                                              | https://github.com/deepseek-ai/deepseek-harness |
+| ws (Lurad Host)                 | 8.23.2                       | MIT                       | Copyright (c) 2011 Einar Otto Stangvik, (c) 2013 Arnout Kazemier and contributors, (c) 2016 Luigi Pinca and contributors | https://github.com/websockets/ws                |
+| ssh2 (Lurad Host)               | 1.17.0                       | MIT                       | Copyright Brian White                                                                                                    | https://github.com/mscdex/ssh2                  |
+| asn1 (via ssh2)                 | 0.2.6                        | MIT                       | Copyright (c) 2011 Mark Cavage                                                                                           | https://github.com/joyent/node-asn1             |
+| safer-buffer (via ssh2)         | 2.1.2                        | MIT                       | Copyright (c) 2018 Nikita Skovoroda                                                                                      | https://github.com/ChALkeR/safer-buffer         |
+| bcrypt-pbkdf (via ssh2)         | 1.0.2                        | BSD-3-Clause and ISC      | Copyright 1997 Niels Provos; Copyright (c) 2013 Ted Unangst; Copyright 2016 Joyent, Inc.                                 | https://github.com/joyent/node-bcrypt-pbkdf     |
+| tweetnacl (via ssh2)            | 0.14.5                       | Unlicense (public domain) | None claimed                                                                                                             | https://github.com/dchest/tweetnacl-js          |
 
 DeepSeek Harness is vendored and modified (`vendor/dsh/LURAD-FORK.md`). Its licence is kept
 unchanged in `vendor/dsh/LICENSE`. Its own third-party notices, covering the packages it
 bundles, are kept in `vendor/dsh/THIRD_PARTY_NOTICES.md`; its npm dependencies are pinned in
 `vendor/dsh/pnpm-lock.yaml`. Electron, React, Monaco, xterm.js and UIArc arrive in Phase 2.
+
+ssh2's optional native speed-ups (`cpu-features` 0.0.10 and `buildcheck` 0.0.7, MIT, Copyright
+Brian White; `nan` 2.30.0, MIT) are installed but their builds are denied in
+`pnpm-workspace.yaml`, so ssh2 runs on its pure JavaScript code and they are not shipped.
 
 ## Lab images (built locally from `labs/images`, not distributed)
 
@@ -35,21 +45,22 @@ publishes the sources of its packages).
 
 ## Development and build tools (not shipped)
 
-| Component                         | Version                | Licence    | Copyright                                                        | Source                                                 |
-| --------------------------------- | ---------------------- | ---------- | ---------------------------------------------------------------- | ------------------------------------------------------ |
-| Turborepo (`turbo`)               | 2.11.14                | MIT        | Copyright (c) 2026 Vercel, Inc                                   | https://github.com/vercel/turborepo                    |
-| TypeScript                        | 6.0.3                  | Apache-2.0 | Microsoft Corporation                                            | https://github.com/microsoft/TypeScript                |
-| ESLint (`eslint`, `@eslint/js`)   | 10.17.0, 10.0.1        | MIT        | Copyright OpenJS Foundation and other contributors               | https://github.com/eslint/eslint                       |
-| typescript-eslint                 | 8.76.0                 | MIT        | Copyright (c) 2019 typescript-eslint and other contributors      | https://github.com/typescript-eslint/typescript-eslint |
-| globals                           | 17.15.0                | MIT        | Copyright (c) Sindre Sorhus                                      | https://github.com/sindresorhus/globals                |
-| Prettier                          | 3.10.3                 | MIT        | Copyright © James Long and contributors                          | https://github.com/prettier/prettier                   |
-| simple-git-hooks                  | 2.14.0                 | MIT        | Copyright (c) 2021 Mikhail Gorbunov                              | https://github.com/toplenboren/simple-git-hooks        |
-| `@types/node` (DefinitelyTyped)   | 24.19.5                | MIT        | Copyright (c) Microsoft Corporation                              | https://github.com/DefinitelyTyped/DefinitelyTyped     |
-| Vitest                            | 5.1.2                  | MIT        | Copyright (c) 2021-Present VoidZero Inc. and Vitest contributors | https://github.com/vitest-dev/vitest                   |
-| pytest                            | 9.2.0                  | MIT        | Copyright (c) 2004 Holger Krekel and others                      | https://github.com/pytest-dev/pytest                   |
-| Ruff                              | 0.17.7                 | MIT        | Copyright (c) 2022 Charles Marsh                                 | https://github.com/astral-sh/ruff                      |
-| Hatchling (Python build backend)  | resolved at build time | MIT        | Copyright (c) 2021-present Ofek Lev                              | https://github.com/pypa/hatch                          |
-| gitleaks (CI and pre-commit only) | 8.30.1                 | MIT        | Copyright (c) 2019 Zachary Rice                                  | https://github.com/gitleaks/gitleaks                   |
+| Component                                                                                        | Version                           | Licence    | Copyright                                                        | Source                                                 |
+| ------------------------------------------------------------------------------------------------ | --------------------------------- | ---------- | ---------------------------------------------------------------- | ------------------------------------------------------ |
+| Turborepo (`turbo`)                                                                              | 2.11.14                           | MIT        | Copyright (c) 2026 Vercel, Inc                                   | https://github.com/vercel/turborepo                    |
+| TypeScript                                                                                       | 6.0.3                             | Apache-2.0 | Microsoft Corporation                                            | https://github.com/microsoft/TypeScript                |
+| ESLint (`eslint`, `@eslint/js`)                                                                  | 10.17.0, 10.0.1                   | MIT        | Copyright OpenJS Foundation and other contributors               | https://github.com/eslint/eslint                       |
+| typescript-eslint                                                                                | 8.76.0                            | MIT        | Copyright (c) 2019 typescript-eslint and other contributors      | https://github.com/typescript-eslint/typescript-eslint |
+| globals                                                                                          | 17.15.0                           | MIT        | Copyright (c) Sindre Sorhus                                      | https://github.com/sindresorhus/globals                |
+| Prettier                                                                                         | 3.10.3                            | MIT        | Copyright © James Long and contributors                          | https://github.com/prettier/prettier                   |
+| simple-git-hooks                                                                                 | 2.14.0                            | MIT        | Copyright (c) 2021 Mikhail Gorbunov                              | https://github.com/toplenboren/simple-git-hooks        |
+| `@types/node` (DefinitelyTyped)                                                                  | 24.19.5                           | MIT        | Copyright (c) Microsoft Corporation                              | https://github.com/DefinitelyTyped/DefinitelyTyped     |
+| Vitest                                                                                           | 5.1.2                             | MIT        | Copyright (c) 2021-Present VoidZero Inc. and Vitest contributors | https://github.com/vitest-dev/vitest                   |
+| `@types/ws`, `@types/ssh2` (DefinitelyTyped), `@types/node` 18 (via `@types/ssh2`), undici-types | 8.18.2, 1.15.6, 18.19.130, 5.26.5 | MIT        | Copyright (c) Microsoft Corporation                              | https://github.com/DefinitelyTyped/DefinitelyTyped     |
+| pytest                                                                                           | 9.2.0                             | MIT        | Copyright (c) 2004 Holger Krekel and others                      | https://github.com/pytest-dev/pytest                   |
+| Ruff                                                                                             | 0.17.7                            | MIT        | Copyright (c) 2022 Charles Marsh                                 | https://github.com/astral-sh/ruff                      |
+| Hatchling (Python build backend)                                                                 | resolved at build time            | MIT        | Copyright (c) 2021-present Ofek Lev                              | https://github.com/pypa/hatch                          |
+| gitleaks (CI and pre-commit only)                                                                | 8.30.1                            | MIT        | Copyright (c) 2019 Zachary Rice                                  | https://github.com/gitleaks/gitleaks                   |
 
 Transitive dependencies of the tools above are not shipped. They are listed in
 `pnpm-lock.yaml` and `uv.lock`.
