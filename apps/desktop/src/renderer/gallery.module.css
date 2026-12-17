@@ -1,0 +1,58 @@
+.gallery {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+  padding: var(--space-8);
+}
+
+/* Snapshots are still frames: no animation runs inside them. */
+.gallery *,
+.gallery *::before,
+.gallery *::after {
+  animation-play-state: paused !important;
+  caret-color: transparent;
+}
+
+.frame {
+  padding: var(--space-5);
+  background: var(--background);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.row + .row {
+  margin-top: var(--space-3);
+}
+
+.column {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.tall {
+  display: flex;
+  height: 1080px;
+  flex-direction: column;
+}
+
+.short {
+  display: flex;
+  height: 220px;
+  flex-direction: column;
+}
+
+.terminal {
+  display: flex;
+  height: 240px;
+  flex-direction: column;
+}
+
+.body {
+  margin: 0;
+  padding: var(--space-4);
+  color: var(--text-secondary);
+}
