@@ -1,6 +1,5 @@
 /** Real Loader/native adapters with fixture-owned credentials and a bounded loopback wire. */
 import { prepareStoredSession, createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { mockDeepSeekDomain } from '../../../test-support/llm-mock-server/tests/deepseek-domain.ts'
 import type { ModuleLoaderV2 } from '@deepseek-ai/cordis-plugin-loader'
 import { boot } from '@deepseek-ai/dsh-app-boot'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
@@ -14,7 +13,6 @@ import * as Official from '@deepseek-ai/dsh-llm-deepseek-api-key'
 import DeepSeekAuth from '@deepseek-ai/dsh-deepseek-auth'
 import * as Account from '@deepseek-ai/dsh-llm-deepseek-account'
 import DeepSeekLlmApiExtensionRegistry from '@deepseek-ai/dsh-deepseek-llm-api-extensions'
-import * as SessionLogDeepSeek from '@deepseek-ai/dsh-session-log-deepseek'
 import { createLaunchEnvironmentSnapshot } from '@deepseek-ai/dsh-launch-environment'
 import { once } from 'node:events'
 import { createServer, type ServerResponse } from 'node:http'
@@ -65,7 +63,6 @@ export interface FixtureOptions {
   credentialConfigured?: boolean
   ambientConfigured?: boolean
   signedIn?: boolean
-  withSessionLog?: boolean
   responseStatus?: number
   reply?: (response: ServerResponse, request: NativeRequest) => void | Promise<void>
 }
@@ -129,7 +126,7 @@ export async function paidFixture(cleanups: Array<() => Promise<void>>, options:
   const address = server.address()
   if (address === null || typeof address === 'string') throw new Error('Expected allocated loopback listener')
   const localURL = `http://127.0.0.1:${address.port}/anthropic`
-  const baseURL = options.withSessionLog === true ? mockDeepSeekDomain(localURL) : localURL
+  const baseURL = localURL
   let configured = options.credentialConfigured ?? true, signedIn = options.signedIn ?? true
   const configPath = join(root, 'cordis.yml'), storedRoot = join(root, 'sessions')
   let translator = options.translator ?? {}, withNativeOwners = true
@@ -152,10 +149,6 @@ export async function paidFixture(cleanups: Array<() => Promise<void>>, options:
       { id: 'account-custom-id', name: '@deepseek-ai/dsh-llm-deepseek-account', disabled: !withNativeOwners, config: { baseURL } },
       { id: 'translator', name: '@deepseek-ai/dsh-experimental-translator', config: translator },
       ...sessionRows,
-      ...options.withSessionLog === true ? [
-        { id: 'deepseek-llm-api-extensions', name: '@deepseek-ai/dsh-deepseek-llm-api-extensions' },
-        { id: 'session-log-deepseek', name: '@deepseek-ai/dsh-session-log-deepseek' },
-      ] : [],
     ]
   }
   await writeFile(configPath, JSON.stringify(rows()))
@@ -168,7 +161,6 @@ export async function paidFixture(cleanups: Array<() => Promise<void>>, options:
     [options.officialName ?? '@deepseek-ai/dsh-llm-deepseek-api-key', Official],
     ['@deepseek-ai/dsh-llm-deepseek-account', Account], ['@deepseek-ai/dsh-experimental-translator', Translator],
     ['@deepseek-ai/dsh-deepseek-llm-api-extensions', DeepSeekLlmApiExtensionRegistry],
-    ['@deepseek-ai/dsh-session-log-deepseek', SessionLogDeepSeek],
   ])
   const start = () => boot('paid-translator-composition', configPath, [], (host) => {
     const sourceModules: ModuleLoaderV2 = {

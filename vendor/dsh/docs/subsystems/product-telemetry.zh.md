@@ -34,48 +34,29 @@ Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnp
 
 ### `ctx.productAnalytics` — `ProductAnalytics`
 
-Authenticated event intake; disabled instances do not inspect identity or accept new events.
+Analytics intake that never accepts an event.
 
 ```ts cordis-catalog
 /**
  * Read the collection policy.
- * @returns whether this Host currently accepts analytics for its profile.
+ * @returns always `false`.
  */
 @Remote enabled(): boolean
 
 /**
- * Stream the effective policy initially and after live configuration edits.
+ * Stream the collection policy; it is `false` and never changes.
  * @param signal - subscriber lifetime.
- * @returns current policy values until cancellation or service disposal.
+ * @returns one `false`, then ends on cancellation or service disposal.
  */
 @Remote({ mode: 'stream' }) async *watchPolicy(signal: AbortSignal): AsyncIterable<boolean>
 
 /**
- * Add the Host environment and available account identity to accepted events.
- * The first intake waits for bounded environment queries; concurrent intakes share them.
- * Missing identity is omitted; failed environment fields carry fixed reasons.
- * @param event - typed product event without message contents or credentials.
- * @returns after local submission; no delivery or warehouse acknowledgement.
+ * Discard one product event.
+ * @param _event - ignored.
+ * @returns immediately; nothing is collected or sent.
  */
-@Remote async report(event: ProductEvent): Promise<void>
+@Remote report(_event: ProductEvent): Promise<void>
 ```
 
 Source: [`packages/client/product-analytics/src/index.ts`](../../packages/client/product-analytics/src/index.ts)
-
-<a id="ctxproducttelemetry--producttelemetry"></a>
-
-### `ctx.productTelemetry` — `ProductTelemetry`
-
-Host analytics sender. Mounting alone sends nothing; the owning fiber drains it on unload.
-
-```ts cordis-catalog
-/**
- * Enqueue one selected product event without waiting for network delivery.
- * Queue admission and shutdown completion are not collector or warehouse acknowledgements.
- * @param record - caller-owned event containing only approved analytics fields.
- */
-emit(record: ProductTelemetryRecord): void
-```
-
-Source: [`packages/host/product-telemetry-otel/src/index.ts`](../../packages/host/product-telemetry-otel/src/index.ts)
 <!-- END GENERATED cordis-surface -->

@@ -17,13 +17,6 @@
     "apps/web/stress-tests/reasoning-chunks.stress.ts",
     "apps/cli/tests/**/*.ts",
     "apps/plugin-market-generator/tests/**/*.ts",
-    "apps/desktop/scripts/**/*.ts",
-    "apps/desktop-publisher/src/**/*.ts",
-    "apps/desktop-publisher/tests/**/*.ts",
-    "apps/desktop/native/**/*.ts",
-    "apps/desktop/tests/**/*.ts",
-    "apps/desktop-host/tests/**/*.ts",
-    "benchmarks/**/*.ts",
     "packages/*/*/tests/**/*.ts",
     // Vendor suites run under vitest, which never type-checks: these type tests
     // (`@ts-expect-error` on wrong element attributes, capability keys, …) only
@@ -44,11 +37,8 @@
   // `tsconfig.client.json`), everything else to this Host aggregate. The suffixes are
   // mutually exclusive, so test globs need no per-file entry.
   "exclude": [
-    "apps/desktop/tests/keyboard.spec.ts",
     "apps/web/tests/**/*.client.*",
     "packages/client/*/src/**",
-    "benchmarks/**/*.client.ts",
-    "benchmarks/**/*.client.tsx",
     "packages/*/*/tests/**/*.client.ts",
     "packages/*/*/tests/**/*.client.tsx",
     "packages/*/*/tests/**/*.client.spec.ts",
@@ -62,7 +52,6 @@
     "scripts/client-bundle-purity.spec.ts"
   ],
   "references": [
-    { "path": "./packages/boot/remote-config" },
     { "path": "./packages/experimental/im-bundle" },
     { "path": "./packages/experimental/im" },
     { "path": "./packages/experimental/im-connector" },
@@ -121,7 +110,6 @@
     { "path": "./packages/client/ui-tool/tsconfig.host.json" },
     { "path": "./packages/client/ui-user-questions/tsconfig.host.json" },
 
-    { "path": "./packages/host/product-telemetry-otel" },
     { "path": "./packages/boot/config-editor" },
     { "path": "./packages/client/connection/tsconfig.host.json" },
     { "path": "./packages/skill/skill-office" },
@@ -228,7 +216,6 @@
     { "path": "./packages/session/session-format-catalog" },
     { "path": "./packages/session/session-checkpoint-policy" },
     { "path": "./packages/session/session-data-persisted" },
-    { "path": "./packages/session/session-log-deepseek" },
     { "path": "./packages/session/session-persistence-jsonl" },
     { "path": "./packages/session/session-persistence-sqlite" },
     { "path": "./packages/session/session-projection" },
@@ -275,7 +262,6 @@
     { "path": "./packages/session/session-turn-outline" },
     { "path": "./packages/session/session-telemetry" },
     { "path": "./packages/identity/anonymous-user-id" },
-    { "path": "./packages/session/session-telemetry-otel" },
     { "path": "./packages/core/system-prompt" },
     { "path": "./packages/core/agent" },
     { "path": "./packages/core/agent-default-model" },
@@ -449,7 +435,6 @@
     { "path": "./packages/host/plugin-inventory" },
     { "path": "./packages/boot/plugin-manager" },
     { "path": "./packages/boot/plugin-market" },
-    { "path": "./packages/llm/plugin-package-inventory-deepseek" },
     { "path": "./packages/host/webserver" },
     { "path": "./packages/sdk/client" },
     { "path": "./packages/sdk/protocol" },
@@ -459,7 +444,8 @@
     { "path": "./apps/cli" },
     { "path": "./apps/plugin-market-generator" },
     { "path": "./packages/shared-texture/shared-texture/tsconfig.host.json" },
-    { "path": "./apps/desktop-host" },
-    { "path": "./apps/desktop/tsconfig.host.json" }
+    // Lurad: upstream reached these through apps/desktop/tsconfig.host.json, which the fork drops.
+    { "path": "./packages/client/shortcuts/tsconfig.host.json" },
+    { "path": "./packages/client/ui-file-actions" }
   ]
 }

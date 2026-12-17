@@ -59,7 +59,7 @@ describe('repository build CLI', () => {
   })
 
   it('selects the complete build by default and one step set by scope', () => {
-    const defaults = { profile: undefined, serial: false, stageDshDocs: false, crossCheck: false }
+    const defaults = { profile: undefined, serial: false, crossCheck: false }
     expect(parseBuildArguments([])).toEqual({ ...defaults, scope: 'complete' })
     expect(parseBuildArguments(['--scope', 'artifacts', '--profile', 'official'])).toEqual({ ...defaults, scope: 'artifacts', profile: 'official' })
     expect(parseBuildArguments(['--scope', 'check'])).toEqual({ ...defaults, scope: 'check' })
@@ -109,8 +109,6 @@ describe('repository build CLI', () => {
     [['--scope', 'lib'], '--scope must be artifacts, check, or typecheck'],
     [['--scope', 'check', '--profile', 'official'], '--profile selects artifact values and does not apply to --scope check'],
     [['--scope', 'typecheck', '--profile', 'official'], '--profile selects artifact values and does not apply to --scope typecheck'],
-    [['--scope', 'check', '--stage-dsh-docs'], '--stage-dsh-docs installs build output and does not apply to --scope check'],
-    [['--scope', 'typecheck', '--stage-dsh-docs'], '--stage-dsh-docs installs build output and does not apply to --scope typecheck'],
     [['--cross-check'], '--cross-check type-checks with the other TypeScript major and applies only to --scope typecheck'],
     [['--scope', 'artifacts', '--cross-check'], '--cross-check type-checks with the other TypeScript major and applies only to --scope typecheck'],
     [['--scope', 'check', '--cross-check'], '--cross-check type-checks with the other TypeScript major and applies only to --scope typecheck'],
@@ -122,21 +120,15 @@ describe('repository build CLI', () => {
 describe('repository build steps', () => {
   it('parses the explicit serial build option', () => {
     expect(parseBuildArguments(['--profile', 'official', '--serial']))
-      .toEqual({ scope: 'complete', profile: 'official', serial: true, stageDshDocs: false, crossCheck: false })
+      .toEqual({ scope: 'complete', profile: 'official', serial: true, crossCheck: false })
   })
 
-  it('stages the published documentation only for the build and build:official scripts', () => {
+  it('has no documentation staging option in the Lurad fork', () => {
+    expect(() => parseBuildArguments(['--stage-dsh-docs'])).toThrow("Unknown option '--stage-dsh-docs'")
     const scripts = packageScripts('package.json')
-    expect(parseBuildArguments(['--profile', 'official', '--stage-dsh-docs'])).toMatchObject({ scope: 'complete', profile: 'official', stageDshDocs: true })
-    expect(parseBuildArguments(['--scope', 'artifacts', '--stage-dsh-docs'])).toMatchObject({ scope: 'artifacts', stageDshDocs: true })
-    const staging = (name: string): boolean => {
-      const args = scripts[name]?.trim().split(/\s+/u).slice(2)
-      if (args === undefined) throw new TypeError(`package.json declares no ${name} script`)
-      return parseBuildArguments(args).stageDshDocs
+    for (const name of ['build', 'build:official', 'build:artifacts', 'build:check', 'typecheck']) {
+      expect(scripts[name]).not.toContain('--stage-dsh-docs')
     }
-    expect(staging('build')).toBe(true)
-    expect(staging('build:official')).toBe(true)
-    for (const name of ['build:artifacts', 'build:check', 'typecheck']) expect(staging(name)).toBe(false)
     expect(packageScripts('apps/cli/package.json').prepack).toBeUndefined()
   })
 

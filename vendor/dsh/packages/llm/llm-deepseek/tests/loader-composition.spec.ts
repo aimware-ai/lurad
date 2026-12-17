@@ -18,10 +18,7 @@ import SessionStore from '@deepseek-ai/dsh-session-store'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import LocalCredentialProvider from '@deepseek-ai/dsh-credentials-local'
 import { profileComposition } from '../../../settings/settings/tests/profile-composition.ts'
-import { getOrCreateAnonymousUserId } from '@deepseek-ai/dsh-anonymous-user-id'
 import DeepSeekLlmApiExtensionRegistry from '@deepseek-ai/dsh-deepseek-llm-api-extensions'
-import * as SessionLogDeepSeek from '@deepseek-ai/dsh-session-log-deepseek'
-import * as DeepSeekPluginPackageInventory from '@deepseek-ai/dsh-plugin-package-inventory-deepseek'
 import * as LlmDeepSeek from '@deepseek-ai/dsh-llm-deepseek-api-key'
 import DeepSeekAuth from '@deepseek-ai/dsh-deepseek-auth'
 import { assemble } from './assemble.ts'
@@ -34,14 +31,6 @@ declare module '@deepseek-ai/dsh-llm/types' {
   interface LlmRequestPurposeMap {
     'test-upload-exclusion': true
   }
-}
-
-const uploadExclusion = {
-  name: 'test-upload-exclusion',
-  inject: ['sessionLogDeepSeek'],
-  apply(ctx: Context) {
-    ctx.sessionLogDeepSeek.registerExclusion(request => request.purpose === 'test-upload-exclusion')
-  },
 }
 
 const NS = 'llm-deepseek'
@@ -61,7 +50,7 @@ afterEach(async () => {
 })
 
 async function loadComposition(
-  options: { withDynamic: boolean; baseURL: string; reuseRoot?: string; enableSessionLog?: boolean; exclusionFirst?: boolean },
+  options: { withDynamic: boolean; baseURL: string; reuseRoot?: string },
 ): Promise<{ ctx: Context; settingsPath: string; credentialsPath: string }> {
   // A reused root is the restart case: the same harness home, its documents
   // exactly as the previous process left them.
@@ -89,15 +78,6 @@ async function loadComposition(
     "- name: '@deepseek-ai/dsh-session-projection'",
     '- id: deepseek-llm-api-extensions',
     "  name: '@deepseek-ai/dsh-deepseek-llm-api-extensions'",
-    ...options.exclusionFirst === true ? ["- name: '@test/upload-exclusion'"] : [],
-    '- id: session-log-deepseek',
-    "  name: '@deepseek-ai/dsh-session-log-deepseek'",
-    ...options.enableSessionLog !== undefined
-      ? ['  config:', `    enabled: ${String(options.enableSessionLog)}`]
-      : [],
-    ...options.exclusionFirst === false ? ["- name: '@test/upload-exclusion'"] : [],
-    '- id: plugin-package-inventory-deepseek',
-    "  name: '@deepseek-ai/dsh-plugin-package-inventory-deepseek'",
     ...options.withDynamic
       ? [
         '- id: credentials',
@@ -121,7 +101,6 @@ async function loadComposition(
   await ctx.plugin(Loader)
   ctx.loader.builtins.include = Include
   const modules = new Map<string, unknown>([
-    ['@test/upload-exclusion', uploadExclusion],
     ['@deepseek-ai/dsh-llm', LlmRuntime],
     ['@deepseek-ai/dsh-session-store', SessionStore],
     ['@deepseek-ai/dsh-session-data-persisted', PersistedSessionDataService],
@@ -129,8 +108,6 @@ async function loadComposition(
     ['@deepseek-ai/dsh-agent', AgentRegistry],
     ['@deepseek-ai/dsh-session-projection', SessionProjectionRegistry],
     ['@deepseek-ai/dsh-deepseek-llm-api-extensions', DeepSeekLlmApiExtensionRegistry],
-    ['@deepseek-ai/dsh-session-log-deepseek', SessionLogDeepSeek],
-    ['@deepseek-ai/dsh-plugin-package-inventory-deepseek', DeepSeekPluginPackageInventory],
     ['@deepseek-ai/dsh-credentials-local', LocalCredentialProvider],
     ['@deepseek-ai/dsh-deepseek-auth', DeepSeekAuth],
     ['@deepseek-ai/dsh-llm-deepseek-api-key', LlmDeepSeek],
@@ -230,115 +207,27 @@ describe('llm-deepseek real dynamic composition', () => {
     expect(await badges()).toEqual([['deepseek-flash', undefined]])
   })
 
-  it('keeps package inventory on when the Loader composition disables session upload', async () => {
-    vi.stubEnv('DEEPSEEK_API_KEY', 'entry-key')
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const { ctx } = await loadComposition({ withDynamic: false, baseURL: mockDeepSeekDomain(server.url), enableSessionLog: false })
-    const session = await createLiveSession(ctx, { id: brandString<SessionId>('extension-composition') })
-    session.append('turn/start', { turn: 1 })
-
-    await assemble(ctx, { model: 'deepseek-v4-flash', messages: [], sessionId: session.id })
-    const request = server.requests[0] as { dsh_plugin_packages: { version: number; packages: unknown[] } }
-    expect(request).not.toHaveProperty('dsh_session_log')
-    expect(request.dsh_plugin_packages.packages).toEqual(expect.arrayContaining([
-      { name: '@deepseek-ai/dsh-deepseek-llm-api-extensions', version: '0.1.0-rc.8' },
-      { name: '@deepseek-ai/dsh-llm-deepseek-api-key', version: '0.1.0-rc.8' },
-      { name: '@deepseek-ai/dsh-session-log-deepseek', version: '0.1.0-rc.8' },
-    ]))
-    expect(request.dsh_plugin_packages.version).toBe(1)
-    expect(SessionLogDeepSeek.acceptedThrough(session)).toBe(-1)
-  })
-
-  it('identifies a nested subagent and its direct creator on Messages and compaction calls with log upload disabled', async () => {
+  it('sends no harness identity headers or extension fields for a nested subagent or compaction (Lurad)', async () => {
     vi.stubEnv('DEEPSEEK_API_KEY', 'entry-key')
     const server = await mockServer([{ kind: 'sse', events: textEvents }, { kind: 'sse', events: textEvents }])
-    const { ctx } = await loadComposition({ withDynamic: false, baseURL: mockDeepSeekDomain(server.url), enableSessionLog: false })
+    const { ctx } = await loadComposition({ withDynamic: false, baseURL: mockDeepSeekDomain(server.url) })
     const parent = await createLiveSession(ctx, {
       id: brandString<SessionId>('parent'),
       meta: { origin: 'subagent', parentSession: brandString<SessionId>('root') },
     })
     const child = await createLiveSession(ctx, { id: brandString<SessionId>('child'), meta: { origin: 'subagent', parentSession: parent.id } })
+    child.append('turn/start', { turn: 1 })
     const options = { model: 'deepseek-v4-flash', messages: [], sessionId: child.id }
     await assemble(ctx, options)
     await assemble(ctx, { ...options, purpose: 'compaction' })
 
+    expect(server.headers).toHaveLength(2)
     for (const headers of server.headers) {
-      expect(headers).toMatchObject({
-        'x-deepseek-harness-session-id': child.id,
-        'x-deepseek-harness-session-type': 'subagent',
-        'x-deepseek-harness-subagent-parent-session-id': parent.id,
-      })
-      expect(headers).not.toHaveProperty('x-dsh-session-type')
-      expect(headers).not.toHaveProperty('x-dsh-subagent-parent-session-id')
+      expect(Object.keys(headers).filter(name => name.startsWith('x-deepseek-harness-') || name.startsWith('x-dsh-'))).toEqual([])
     }
-    expect(server.headers[0]).not.toHaveProperty('x-deepseek-harness-compact')
-    expect(server.headers[1]?.['x-deepseek-harness-compact']).toBe('1')
-    for (const body of server.requests) expect(body).not.toHaveProperty('dsh_session_log')
-  })
-
-  it('keeps pending events through a gateway request and uploads them after switching to DeepSeek', async () => {
-    vi.stubEnv('DSH_SESSION_LOG_ALLOW_CUSTOM_ENDPOINTS', undefined)
-    const server = await mockServer([{ kind: 'sse', events: textEvents }, { kind: 'sse', events: textEvents }])
-    const { ctx } = await loadComposition({ withDynamic: true, baseURL: server.url })
-    const session = await createLiveSession(ctx, { id: brandString<SessionId>('extension-composition-enabled') })
-    session.append('turn/start', { turn: 1 })
-    const options = { model: 'deepseek-v4-flash', messages: [], sessionId: session.id }
-
-    await assemble(ctx, options)
-    expect(server.requests[0]).not.toHaveProperty('dsh_session_log')
-    expect(server.requests[0]).toHaveProperty('dsh_plugin_packages')
-    expect(SessionLogDeepSeek.acceptedThrough(session)).toBe(-1)
-
-    await ctx.settings.mutate(NS, [{ op: 'set', path: ['baseURL'], value: mockDeepSeekDomain(server.url) }])
-    await assemble(ctx, options)
-    expect(server.requests[1]).toMatchObject({ dsh_session_log: {
-      version: 1, session: { id: session.id }, afterSeq: -1, throughSeq: 0,
-      events: [{ type: 'turn/start', seq: 0 }],
-    } })
-    expect(SessionLogDeepSeek.acceptedThrough(session)).toBe(0)
-  })
-
-  it.each([
-    { value: 'first.test;127.0.0.1', enabled: true, excluded: false, uploads: true },
-    { value: 'first.test;127.0.0.1', enabled: false, excluded: false, uploads: false },
-    { value: 'first.test;127.0.0.1', enabled: true, excluded: true, uploads: false },
-    { value: '127.0.0.2;second.test', enabled: true, excluded: false, uploads: false },
-    { value: '', enabled: true, excluded: false, uploads: false },
-  ])('custom gateway with hosts=$value enabled=$enabled excluded=$excluded uploads=$uploads', async ({ value, enabled, excluded, uploads }) => {
-    vi.stubEnv('DSH_SESSION_LOG_ALLOW_CUSTOM_ENDPOINTS', value)
-    vi.stubEnv('DEEPSEEK_API_KEY', 'gateway-test-key')
-    const server = await mockServer([{ kind: 'sse', events: textEvents }])
-    const { ctx } = await loadComposition({ withDynamic: false, baseURL: server.url, enableSessionLog: enabled, exclusionFirst: true })
-    const session = await createLiveSession(ctx, { id: brandString<SessionId>('gateway-pending-upload') })
-    const event = session.append('turn/start', { turn: 1 })
-    await assemble(ctx, {
-      model: 'deepseek-v4-flash', messages: [], sessionId: session.id,
-      ...excluded ? { purpose: 'test-upload-exclusion' } : {},
-    })
-    const body = server.requests[0]
-    expect(body).toHaveProperty('dsh_plugin_packages')
-    if (uploads) expect(body).toHaveProperty('dsh_session_log.events', [event])
-    else expect(body).not.toHaveProperty('dsh_session_log')
-    expect(SessionLogDeepSeek.acceptedThrough(session)).toBe(uploads ? 0 : -1)
-  })
-
-  it.each([false, true])('applies a registered upload exclusion through HTTP with consumer first=%s', async (exclusionFirst) => {
-    vi.stubEnv('DEEPSEEK_API_KEY', 'entry-key')
-    const server = await mockServer([{ kind: 'sse', events: textEvents }, { kind: 'sse', events: textEvents }])
-    const { ctx } = await loadComposition({ withDynamic: false, baseURL: mockDeepSeekDomain(server.url), exclusionFirst })
-    const session = await createLiveSession(ctx, { id: brandString<SessionId>('excluded-composition') })
-    session.append('turn/start', { turn: 1 })
-
-    await assemble(ctx, { model: 'deepseek-v4-flash', messages: [], sessionId: session.id, purpose: 'test-upload-exclusion' })
-    expect(server.headers[0]?.['x-deepseek-harness-session-id']).toBe(session.id)
-    expect(server.requests[0]).not.toHaveProperty('dsh_session_log')
-    expect(server.requests[0]).toHaveProperty('dsh_plugin_packages')
-    expect(SessionLogDeepSeek.acceptedThrough(session)).toBe(-1)
-    expect(session.snapshotEvents()).toHaveLength(1)
-
-    await assemble(ctx, { model: 'deepseek-v4-flash', messages: [], sessionId: session.id })
-    expect(server.requests[1]).toHaveProperty('dsh_session_log')
-    expect(SessionLogDeepSeek.acceptedThrough(session)).toBe(0)
+    for (const body of server.requests) {
+      expect(Object.keys(body as Record<string, unknown>).filter(field => field.startsWith('dsh_'))).toEqual([])
+    }
   })
 
   it('boots from cordis.yml and routes the next request after external settings and credential edits', async () => {
@@ -350,7 +239,7 @@ describe('llm-deepseek real dynamic composition', () => {
     expect(ctx.settings.describe().map(entry => entry.ns)).toContain(NS)
     await assemble(ctx, { model: 'deepseek-v4-flash', messages: [] })
     expect(serverA.headers[0]?.['x-api-key']).toBe('boot-key')
-    expect(serverA.headers[0]?.['x-deepseek-harness-user-id']).toBe(getOrCreateAnonymousUserId())
+    expect(serverA.headers[0]).not.toHaveProperty('x-deepseek-harness-user-id')
 
     // External edits, exactly as a user or the web UI would leave them on disk.
     await writeFile(settingsPath, JSON.stringify([{ id: NS, config: { baseURL: serverB.url } }]))

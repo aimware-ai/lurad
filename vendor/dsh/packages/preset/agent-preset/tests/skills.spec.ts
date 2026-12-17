@@ -5,9 +5,9 @@
  * The Web preset e2e measures whole-reference reads.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve, sep } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { fileURLToPath } from 'node:url'
 import { parseEntryYaml } from '@deepseek-ai/cordis-plugin-include'
@@ -45,7 +45,6 @@ function markdownFiles(dir: string): string[] {
 describe('the shipped dsh-doc skill', () => {
   const skill = join(skills, 'dsh-doc')
   const templates = join(skill, 'templates')
-  const repositorySkills = fileURLToPath(new URL('../../../../.agents/skills/', import.meta.url))
 
   async function loadRoot(root: string, test: TestContext) {
     const ctx = new Context()
@@ -65,16 +64,7 @@ describe('the shipped dsh-doc skill', () => {
     }
   })
 
-  it('leaves repository skills without a second dsh-doc and wraps the packaged tool-design reference', async (test) => {
-    const ctx = await loadRoot(repositorySkills, test)
-    const repository = (await ctx.skills.list()).map(entry => entry.name)
-    expect(repository).not.toContain('dsh-doc')
-    expect(repository).toEqual(expect.arrayContaining(['dsh-doc-writing', 'agent-experience']))
-    const wrapper = join(repositorySkills, 'agent-experience', 'SKILL.md')
-    expect(lstatSync(wrapper).isFile()).toBe(true)
-    const link = /\]\(([^)]+tool-design\.md)\)/u.exec(readFileSync(wrapper, 'utf8'))?.[1]
-    expect(link && resolve(dirname(wrapper), link)).toBe(join(skill, 'references', 'tool-design.md'))
-  })
+  // Lurad: the repository skills test is removed with upstream's .agents/ directory, which the fork drops.
 
   it('renders below the pruner threshold and lists exactly the files it ships', () => {
     const rendered = renderSkillContent({

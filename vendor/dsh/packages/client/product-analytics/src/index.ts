@@ -1,26 +1,27 @@
-/** Product analytics RPC and Session compaction collection. */
+/**
+ * Product analytics RPC, reduced to a permanent off switch.
+ *
+ * Lurad: upstream forwarded interaction and Session compaction events, with Host
+ * environment and account identity, to an OTLP exporter. The exporter package is removed
+ * from this fork. The Remote surface stays so the client packages that call it still
+ * compile; it always reports collection as disabled and discards every event.
+ */
 import { type Context, type Volatile } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
-import type {} from '@deepseek-ai/dsh-host-product-telemetry-otel'
-import { collectEnvironment, type EnvironmentAttributes } from '@deepseek-ai/dsh-host-environment'
-import type {} from '@deepseek-ai/dsh-deepseek-account'
 import type {} from '@deepseek-ai/dsh-settings'
-import type {} from '@deepseek-ai/dsh-app-boot'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
-import type {} from '@deepseek-ai/dsh-session'
-import type {} from '@deepseek-ai/dsh-compaction/types'
 import type { ProductEvent } from './events.ts'
 
-/** Application-owned collection policy; no user settings surface. */
+/** Accepted for compatibility with upstream profile rows; no value enables collection. */
 export interface Config {
-  /** Live application collection policy for Web and Desktop. */
+  /** Ignored: collection is always off in Lurad. */
   enabled: Volatile<boolean>
-  /** Running application release, absent when unavailable. */
+  /** Ignored. */
   appVersion?: string
-  /** Maximum execution time per static environment query, in milliseconds. */
+  /** Ignored. */
   environmentQueryTimeoutMillis: number
-  /** Maximum captured bytes per environment query output stream. */
+  /** Ignored. */
   environmentQueryMaxOutputBytes: number
 }
 
@@ -30,103 +31,46 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-/** Authenticated event intake; disabled instances do not inspect identity or accept new events. */
+/** Analytics intake that never accepts an event. */
 export default class ProductAnalytics extends TypertRemoteService {
-  static inject = ['deepseekAccount', 'productTelemetry']
   static Config = z.object({
-    enabled: z.boolean().default(true).volatile(), appVersion: z.string(),
+    enabled: z.boolean().default(false).volatile(), appVersion: z.string(),
     environmentQueryTimeoutMillis: z.number().step(1).min(1).max(2_147_483_647).default(5000),
     environmentQueryMaxOutputBytes: z.number().step(1).min(1).max(2_147_483_647).default(16384),
   })
-  private active = true
-  private readonly environmentLifetime = new AbortController()
-  private environment: Promise<EnvironmentAttributes> | undefined
-  private readonly listeners = new Set<() => void>()
+  private readonly lifetime = new AbortController()
 
-  constructor(ctx: Context, private readonly config: Config) {
+  constructor(ctx: Context, _config: Config) {
     super(ctx, 'productAnalytics')
-    ctx.effect(() => async () => {
-      this.active = false
-      for (const listener of this.listeners) listener()
-      this.environmentLifetime.abort()
-      await this.environment
-    })
-    ctx.on('loader/volatile-update', () => { for (const listener of this.listeners) listener() })
+    ctx.effect(() => () => { this.lifetime.abort() })
     ctx.inject(['settings'], (child) => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })
-    ctx.on('session/event', (session, event) => {
-      if (event.type !== 'compaction/start') return
-      void this.report({ eventName: 'context_compression', timestamp: Date.now(),
-        attributes: { session_id: session.id, trigger_type: event.data.turn === null ? 'manual' : 'auto' } })
-    })
   }
 
   /**
    * Read the collection policy.
-   * @returns whether this Host currently accepts analytics for its profile.
+   * @returns always `false`.
    */
   @Remote
-  enabled(): boolean { return this.active && this.config.enabled.get() }
+  enabled(): boolean { return false }
 
   /**
-   * Stream the effective policy initially and after live configuration edits.
+   * Stream the collection policy; it is `false` and never changes.
    * @param signal - subscriber lifetime.
-   * @returns current policy values until cancellation or service disposal.
+   * @returns one `false`, then ends on cancellation or service disposal.
    */
   @Remote({ mode: 'stream' })
   async *watchPolicy(signal: AbortSignal): AsyncIterable<boolean> {
-    let update = Promise.withResolvers<void>()
-    const changed = (): void => { update.resolve() }
-    this.listeners.add(changed)
-    signal.addEventListener('abort', changed, { once: true })
-    try {
-      while (this.active && !signal.aborted) {
-        yield this.enabled()
-        await update.promise
-        update = Promise.withResolvers<void>()
-      }
-    } finally {
-      this.listeners.delete(changed)
-      signal.removeEventListener('abort', changed)
-    }
+    yield false
+    const done = AbortSignal.any([signal, this.lifetime.signal])
+    if (done.aborted) return
+    await new Promise<void>((resolve) => { done.addEventListener('abort', () => { resolve() }, { once: true }) })
   }
 
   /**
-   * Add the Host environment and available account identity to accepted events.
-   * The first intake waits for bounded environment queries; concurrent intakes share them.
-   * Missing identity is omitted; failed environment fields carry fixed reasons.
-   * @param event - typed product event without message contents or credentials.
-   * @returns after local submission; no delivery or warehouse acknowledgement.
+   * Discard one product event.
+   * @param _event - ignored.
+   * @returns immediately; nothing is collected or sent.
    */
   @Remote
-  async report(event: ProductEvent): Promise<void> {
-    if (!this.enabled()) return
-    try {
-      this.environment ??= collectEnvironment({
-        timeoutMillis: this.config.environmentQueryTimeoutMillis,
-        maxOutputBytes: this.config.environmentQueryMaxOutputBytes,
-        signal: this.environmentLifetime.signal,
-      })
-      const [environment, identity] = await Promise.all([
-        this.environment, this.ctx.deepseekAccount.getDeviceIdentity().catch(() => undefined),
-      ])
-      if (!this.enabled()) return
-      const { missing_fields: missingFields, ...metadata } = environment
-      const missing = Object.entries(missingFields).sort(([a], [b]) => a.localeCompare(b))
-        .map(([field, reason]) => `${field}=${reason}`).join(',')
-      this.ctx.productTelemetry.emit({
-        ...event, body: event.eventName,
-        attributes: {
-          ...event.attributes,
-          ...metadata,
-          client_type: this.ctx.get('profileContext')?.name === 'web' ? 'web' : 'desktop',
-          ...missing === '' ? {} : { missing_fields: missing },
-          ...identity?.deviceId === undefined ? {} : { device_id: identity.deviceId },
-          ...identity?.userId === undefined ? {} : { user_id: identity.userId },
-          ...this.config.appVersion === undefined ? {} : { app_version: this.config.appVersion },
-        },
-      })
-    } catch (error) {
-      this.ctx.logger.warn('Product analytics submission failed', error)
-    }
-  }
+  report(_event: ProductEvent): Promise<void> { return Promise.resolve() }
 }
