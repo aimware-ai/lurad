@@ -1,0 +1,5 @@
+#!/bin/sh
+# Serve one SSH connection on stdin and stdout. The Lab Controller's transport runs this through
+# the lab runtime (`docker exec -i <box> lurad-sshd`); a bare command name keeps client-side
+# shells (such as Git Bash's MSYS) from rewriting the paths.
+exec /usr/sbin/sshd -i -f /etc/lurad/sshd_config

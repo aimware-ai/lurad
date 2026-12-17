@@ -1,0 +1,36 @@
+{
+  "name": "@lurad/lab-controller",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Creates, resets and deletes student labs; Docker backend now, Firecracker later",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "lurad-lab-controller": "./dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:docker": "vitest run --config vitest.docker.config.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@lurad/log": "workspace:*",
+    "@lurad/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

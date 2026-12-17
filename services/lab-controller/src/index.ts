@@ -1,0 +1,16 @@
+export type { LabBackend } from './backend.js';
+export { LabError } from './errors.js';
+export type { LabErrorCode } from './errors.js';
+export { ATTACK_BOX_NAME, ExerciseCatalog, parseExercise } from './exercise.js';
+export type { Exercise, ExerciseTarget, ScopeEntry } from './exercise.js';
+export { createDockerCli, DockerCommandError } from './docker/cli.js';
+export type { DockerCli, DockerResult, DockerRunOptions } from './docker/cli.js';
+export { contextHash, LabImages } from './docker/images.js';
+export { DEFAULT_LIMITS, DockerLabBackend, LABEL, STUDENT, WORKDIR } from './docker/backend.js';
+export type { DockerLabBackendOptions, LabLimits } from './docker/backend.js';
+export { createLabControllerServer, MIN_TOKEN_LENGTH } from './server.js';
+export type { LabControllerServerOptions } from './server.js';
+export { fingerprintOf, generateSshKeyPair } from './ssh-keys.js';
+export type { SshKeyPair } from './ssh-keys.js';
+export { startLabController } from './start.js';
+export type { LabControllerConfig, RunningLabController } from './start.js';

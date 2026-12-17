@@ -26,6 +26,7 @@ Python 3.12+, uv, Docker, git.
 | Typecheck                  | `pnpm typecheck`                                                                |
 | Format                     | `pnpm format` and `uv run ruff format services/mirsad`                          |
 | Secret scan (full history) | `pnpm secrets`                                                                  |
+| Labs end to end (Docker)   | `pnpm test:labs` (builds lab images, runs hello-lab, needs Docker and `ssh`)    |
 | dsh no-telemetry test      | `pnpm test:dsh` (Linux; needs `vendor/dsh` installed, see decision 0004)        |
 | Everything CI runs         | `pnpm check`                                                                    |
 | One package                | `pnpm --filter @lurad/<name> <script>`                                          |
@@ -45,6 +46,7 @@ services/instructor-api/  Policy, hash-chained audit store, CTFd bridge
 services/mirsad/       Mirsad web engine (Python, FastAPI, uv)
 packages/ui/           Lurad design system; packages/ui/arc holds copied UIArc source
 packages/protocol/     Shared event and RPC types (@lurad/protocol)
+packages/log/          Structured JSON-line logger for the Node services (@lurad/log)
 packages/plugins/      Lurad plugins: lab, policy, audit, teach, scope
 packages/tools/        Tool definitions and "model experience" notes; Mirsad TS client
 packages/prompts/      System prompt sections per model, versioned
@@ -64,8 +66,8 @@ docs/                  Blueprint, decisions, progress, notes, screenshots
 - Tests sit in `test/` next to `src/`, run with Vitest, and ship with the code, not after.
 - Python: uv workspace (root `pyproject.toml`), `src/` layout, Ruff for lint and format,
   pytest. Each Python service has a `package.json` whose scripts call uv, so Turborepo runs it.
-- No `console.log` in product code: use the logger of the package you are in. CLI scripts in
-  `scripts/` write to stderr.
+- No `console.log` in product code: services log through `@lurad/log` (JSON lines on stderr,
+  secret-named fields redacted). CLI scripts in `scripts/` write to stderr.
 - Pin exact versions. pnpm refuses releases younger than its minimum release age; do not add
   exceptions, pick an older version. Dependency install scripts are denied unless listed under
   `allowBuilds` in `pnpm-workspace.yaml` with a reason in the PR.

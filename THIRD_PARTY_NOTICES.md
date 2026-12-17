@@ -18,6 +18,21 @@ unchanged in `vendor/dsh/LICENSE`. Its own third-party notices, covering the pac
 bundles, are kept in `vendor/dsh/THIRD_PARTY_NOTICES.md`; its npm dependencies are pinned in
 `vendor/dsh/pnpm-lock.yaml`. Electron, React, Monaco, xterm.js and UIArc arrive in Phase 2.
 
+## Lab images (built locally from `labs/images`, not distributed)
+
+These run inside student labs as separate programs; Lurad does not link them. The images are
+built from public sources on the machine that runs the labs. If built images are ever given to
+anyone else, they must carry these licences, and the GPL components need a source offer (Debian
+publishes the sources of its packages).
+
+| Component                                             | Version                          | Licence                                                                                                                              | Copyright                                                             | Source                                    |
+| ----------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ----------------------------------------- |
+| Node.js official image (`node:24.24.0-bookworm-slim`) | 24.24.0, digest `115c0283…`      | MIT (Node.js); Debian packages per their own licences                                                                                | Copyright Node.js contributors                                        | https://github.com/nodejs/docker-node     |
+| ripgrep                                               | 16.0.0                           | MIT or Unlicense                                                                                                                     | Copyright (c) 2015 Andrew Gallant                                     | https://github.com/BurntSushi/ripgrep     |
+| Nmap (Debian package)                                 | 7.93+dfsg1-1                     | nmap-GPL-2 (GPLv2 with Nmap's terms)                                                                                                 | Copyright 1996-2017 Insecure.Com LLC                                  | https://packages.debian.org/bookworm/nmap |
+| OpenSSH server (Debian package)                       | 1:9.2p1-2+deb12u10               | OpenSSH licence (BSD-style)                                                                                                          | Copyright Tatu Ylonen, Theo de Raadt, Markus Friedl and others        | https://www.openssh.com                   |
+| curl, git, netcat-openbsd, iproute2, procps, less     | Debian 12 packages at build time | curl: curl licence; git: GPL-2.0; netcat-openbsd: BSD-3-Clause; iproute2: GPL-2.0; procps: LGPL-2.1+; less: GPL-3.0+ or Less licence | Their authors (see `/usr/share/doc/<package>/copyright` in the image) | https://packages.debian.org/bookworm/     |
+
 ## Development and build tools (not shipped)
 
 | Component                         | Version                | Licence    | Copyright                                                        | Source                                                 |

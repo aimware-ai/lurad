@@ -1,0 +1,20 @@
+# sshd for the Lurad attack box. It is never a daemon: the Lab Controller starts `sshd -i` per
+# connection through the lab runtime (docker exec), so the box has no listening SSH port.
+# It runs as the student, so it can only log in the student.
+HostKey /etc/lurad/ssh/host_ed25519
+AuthorizedKeysFile /etc/lurad/ssh/authorized_keys
+AllowUsers student
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+UsePAM no
+# The key files sit in a directory the student owns; sshd's ownership checks expect root.
+StrictModes no
+PidFile none
+AllowTcpForwarding no
+AllowStreamLocalForwarding no
+X11Forwarding no
+PermitTunnel no
+GatewayPorts no
+LogLevel ERROR
