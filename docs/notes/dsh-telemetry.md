@@ -6,7 +6,12 @@ https://github.com/deepseek-ai/deepseek-harness. MIT licence, "Copyright (c) 202
 
 This settles the blueprint's open point "the exact dsh setting that turns off session-log
 upload". The answer is that there are **five** outbound paths, not one, and the one the
-blueprint calls the "anonymous ID header" has **no setting at all**.
+blueprint calls the "anonymous ID header" has **no setting at all**. A sixth, desktop-only
+path (remote configuration) was found while vendoring; it is listed after the table.
+
+**Status:** all six are deleted from the code in `vendor/dsh` (see `vendor/dsh/LURAD-FORK.md`
+and [decision 0004](../decisions/0004-vendor-dsh.md)), and `pnpm test:dsh` proves that no
+header, body field or connection of theirs is sent.
 
 ## The five paths
 
@@ -17,6 +22,10 @@ blueprint calls the "anonymous ID header" has **no setting at all**.
 | 3   | `x-deepseek-harness-user-id` header: a stable anonymous UUID for the Harness home, on every authorized model request                                                                                                           | `packages/llm/llm-deepseek/src/adapter.ts` (the `fetch` headers), resolved by `host.ts` via `@deepseek-ai/dsh-anonymous-user-id` | Always                            | **No setting.** Code change only: remove the header and the identity resolver in the fork |
 | 4   | Session-log OTLP export to `https://dsh-otel-collector.deepseeksvc.com/v1/logs`, released when the user leaves feedback                                                                                                        | `packages/session/session-telemetry-otel`, mounted by the base bundle with `mode: FEEDBACK_ONLY`                                 | Yes (feedback-triggered)          | `mode: DISABLED`, or `DSH_TELEMETRY_MODE` (the launcher applies it after overlays)        |
 | 5   | Product analytics OTLP export to the same collector                                                                                                                                                                            | `packages/host/product-telemetry-otel`, mounted by the Web and Desktop bundles under `packages/client/product-analytics`         | Yes, in Web and Desktop           | Do not mount it                                                                           |
+
+Path 6: `packages/boot/remote-config` fetches `https://harness.deepseek.com/api/v0/config`
+with an `X-Harness-Anonymous-User-Id` header. Only the desktop app (`apps/desktop-host`)
+mounts it, so the CLI and the Web app never ran it; the fork deletes it anyway.
 
 Related headers sent with model requests (not telemetry uploads, but identifying):
 `x-deepseek-harness-session-id`, `x-deepseek-harness-session-type`,

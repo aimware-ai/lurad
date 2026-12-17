@@ -9,8 +9,14 @@ the Python package's `licenses/` folder) and at the source address given.
 
 ## Shipped with the app
 
-None yet. Runtime dependencies arrive from Phase 1 (DeepSeek Harness) and Phase 2 (Electron,
-React, Monaco, xterm.js, UIArc).
+| Component                       | Version                      | Licence | Copyright                   | Source                                          |
+| ------------------------------- | ---------------------------- | ------- | --------------------------- | ----------------------------------------------- |
+| DeepSeek Harness (`vendor/dsh`) | 0.3.0-rc.3, commit `d87fa15` | MIT     | Copyright (c) 2026 DeepSeek | https://github.com/deepseek-ai/deepseek-harness |
+
+DeepSeek Harness is vendored and modified (`vendor/dsh/LURAD-FORK.md`). Its licence is kept
+unchanged in `vendor/dsh/LICENSE`. Its own third-party notices, covering the packages it
+bundles, are kept in `vendor/dsh/THIRD_PARTY_NOTICES.md`; its npm dependencies are pinned in
+`vendor/dsh/pnpm-lock.yaml`. Electron, React, Monaco, xterm.js and UIArc arrive in Phase 2.
 
 ## Development and build tools (not shipped)
 
@@ -40,7 +46,6 @@ with its version, after its LICENSE file has been read.
 
 | Component                                  | Licence (per blueprint, to verify)                                       | Duty                                                                                                       |
 | ------------------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| DeepSeek Harness (`vendor/dsh`)            | MIT                                                                      | Keep its copyright notice in `vendor/dsh` and here                                                         |
 | SearXNG                                    | AGPL-3.0                                                                 | Run unmodified in its own container; ship its licence and a link to its source                             |
 | Firecrawl                                  | AGPL-3.0                                                                 | API and job design only; no code copied or run                                                             |
 | Crawl4AI                                   | Apache-2.0 plus attribution                                              | Keep its notice and show "This project uses Crawl4AI for web data extraction" in the About screen and docs |
