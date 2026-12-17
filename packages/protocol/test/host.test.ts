@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  ClientMessageError,
+  HOST_LIMITS,
+  parseClientMessage,
+  parseHostMessage,
+} from '../src/host.js';
+
+const parse = (value: unknown) => parseClientMessage(JSON.stringify(value));
+
+describe('parseClientMessage', () => {
+  it.each([
+    { type: 'exercises.list', requestId: 'r1' },
+    { type: 'lab.start', requestId: 'r-2', exercise: 'hello-lab' },
+    { type: 'lab.delete', requestId: 'r_3' },
+    { type: 'chat.send', requestId: 'r4', text: 'scan the target' },
+    { type: 'chat.stop', requestId: 'r5' },
+    { type: 'terminal.open', requestId: 'r6', cols: 80, rows: 24 },
+    { type: 'terminal.input', terminalId: 't1', data: 'ls\r' },
+    { type: 'terminal.resize', terminalId: 't12', cols: 120, rows: 40 },
+    { type: 'terminal.close', terminalId: 't1' },
+  ])('accepts $type', (message) => {
+    expect(parse(message)).toEqual(message);
+  });
+
+  it.each([
+    ['not JSON', '{', undefined],
+    ['an array', '[]', undefined],
+    ['an unknown type', JSON.stringify({ type: 'shell.exec', requestId: 'r', cmd: 'id' }), 'r'],
+    ['a request without an id', JSON.stringify({ type: 'chat.stop' }), undefined],
+    ['a malformed id', JSON.stringify({ type: 'chat.stop', requestId: 'a b' }), undefined],
+    ['an extra field', JSON.stringify({ type: 'chat.stop', requestId: 'r', x: 1 }), 'r'],
+    ['an empty chat', JSON.stringify({ type: 'chat.send', requestId: 'r', text: '  \n' }), 'r'],
+    [
+      'a chat over the limit',
+      JSON.stringify({
+        type: 'chat.send',
+        requestId: 'r',
+        text: 'x'.repeat(HOST_LIMITS.chatText + 1),
+      }),
+      'r',
+    ],
+    [
+      'a bad exercise id',
+      JSON.stringify({ type: 'lab.start', requestId: 'r', exercise: '../etc' }),
+      'r',
+    ],
+    [
+      'a tiny terminal',
+      JSON.stringify({ type: 'terminal.open', requestId: 'r', cols: 1, rows: 24 }),
+      'r',
+    ],
+    [
+      'a fractional size',
+      JSON.stringify({ type: 'terminal.open', requestId: 'r', cols: 80.5, rows: 24 }),
+      'r',
+    ],
+    [
+      'a bad terminal id',
+      JSON.stringify({ type: 'terminal.input', terminalId: 'x1', data: 'a' }),
+      undefined,
+    ],
+    [
+      'empty terminal input',
+      JSON.stringify({ type: 'terminal.input', terminalId: 't1', data: '' }),
+      undefined,
+    ],
+  ])('rejects %s, keeping a readable request id', (_label, raw, requestId) => {
+    let error: unknown;
+    try {
+      parseClientMessage(raw);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(ClientMessageError);
+    expect((error as ClientMessageError).requestId).toBe(requestId);
+  });
+
+  it('never echoes the offending value', () => {
+    expect(() => parse({ type: 'lab.start', requestId: 'r', exercise: 'SECRET-VALUE' })).toThrow(
+      /^"exercise" is missing or malformed$/,
+    );
+  });
+});
+
+describe('parseHostMessage', () => {
+  it('accepts known envelopes and rejects others', () => {
+    expect(parseHostMessage('{"type":"state","state":{}}').type).toBe('state');
+    expect(() => parseHostMessage('{"type":"nope"}')).toThrow(TypeError);
+    expect(() => parseHostMessage('[]')).toThrow(TypeError);
+  });
+});
