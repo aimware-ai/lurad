@@ -1,0 +1,39 @@
+.button {
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+
+.icon > svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The one action that sets the agent going is drawn in the signal colour. */
+.signal {
+  border-color: var(--signal);
+  background: var(--signal);
+  color: var(--signal-foreground);
+}
+
+/* Off means off: a disabled signal button gives up the signal colour entirely. */
+.signal:disabled {
+  border-color: var(--border);
+  background: var(--surface-muted);
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .signal:hover:not(:disabled) {
+    border-color: var(--signal-strong);
+    background: var(--signal-strong);
+    opacity: 1;
+  }
+}

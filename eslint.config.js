@@ -12,6 +12,10 @@ export default tseslint.config(
       '**/.turbo/**',
       'vendor/**',
       'services/mirsad/**',
+      // Copied UIArc source, kept close to upstream (packages/ui/arc/README.md).
+      'packages/ui/arc/**',
+      'apps/desktop/out/**',
+      '**/test-results/**',
     ],
   },
   js.configs.recommended,
@@ -26,6 +30,23 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/consistent-type-imports': 'error',
+    },
+  },
+  {
+    // LURAD.md UI rules: screens use the Lurad design system, never Arc directly.
+    files: ['apps/**/*.ts', 'apps/**/*.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)packages/ui/arc(/|$)|^@lurad/ui/arc(/|$)|(^|/)\\.\\./arc(/|$)',
+              message: 'Screens import from @lurad/ui only, never from packages/ui/arc.',
+            },
+          ],
+        },
+      ],
     },
   },
   {

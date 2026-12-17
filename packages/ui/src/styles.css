@@ -1,0 +1,11 @@
+/*
+ * Everything a Lurad screen needs, imported once by the app: fonts (bundled, so the window works
+ * offline), Lurad's tokens, the base layer and xterm.js's own layout rules.
+ */
+@import '@fontsource/ibm-plex-sans-arabic/400.css';
+@import '@fontsource/ibm-plex-sans-arabic/500.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+@import '@xterm/xterm/css/xterm.css';
+@import './tokens.css';
+@import './base.css';

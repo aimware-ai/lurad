@@ -1,0 +1,208 @@
+.transcript {
+  min-height: 0;
+  flex: 1;
+}
+
+.list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-5) var(--space-5) var(--space-8);
+  list-style: none;
+}
+
+.empty {
+  display: grid;
+  min-height: 60%;
+  place-items: center;
+  padding: var(--space-8);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* Messages */
+.message {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 72ch;
+}
+
+.message[data-from='student'] {
+  justify-self: end;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-raised);
+}
+
+.author {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+}
+
+.message[data-from='student'] .author {
+  display: none;
+}
+
+.text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* While the agent writes, a caret in the signal colour follows the text. */
+.text[data-streaming]::after {
+  display: inline-block;
+  width: 0.5em;
+  height: 1.05em;
+  margin-inline-start: 2px;
+  background: var(--signal);
+  content: '';
+  vertical-align: text-bottom;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .text[data-streaming]::after {
+    animation: caret var(--duration-thinking) steps(1, end) infinite;
+  }
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Reasoning */
+.reasoning details {
+  border-inline-start: 2px solid var(--border);
+  padding-inline-start: var(--space-3);
+}
+
+.summary {
+  width: max-content;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  list-style: none;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.reasoningText {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}
+
+/* Tool runs */
+.tool {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface-sunken);
+}
+
+/* A running tool draws a thin signal line that travels along its top edge. */
+.tool[data-state='running']::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--signal), transparent);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tool[data-state='running']::before {
+    animation: travel var(--duration-running) var(--ease-in-out) infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool[data-state='running']::before {
+    background: var(--signal);
+  }
+}
+
+@keyframes travel {
+  from {
+    background-position: -40% 0;
+  }
+
+  to {
+    background-position: 140% 0;
+  }
+}
+
+.toolHead {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: var(--space-2) var(--space-3);
+}
+
+.toolName {
+  border-radius: 4px;
+  padding: 1px var(--space-2);
+  background: var(--surface-muted);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.toolSummary {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolState {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.command,
+.output {
+  margin: 0;
+  overflow-x: auto;
+  padding: var(--space-3);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.command {
+  color: var(--foreground);
+}
+
+/* Shell commands read like a prompt. */
+.command[data-shell] code::before {
+  color: var(--signal);
+  content: '$ ';
+}
+
+.output {
+  max-height: 320px;
+  overflow-y: auto;
+  border-top: 1px dashed var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.output[data-error] {
+  color: var(--danger);
+}

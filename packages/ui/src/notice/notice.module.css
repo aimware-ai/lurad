@@ -1,0 +1,5 @@
+.notice {
+  border-radius: var(--radius-control);
+  background: var(--surface-raised);
+  font-size: var(--text-sm);
+}

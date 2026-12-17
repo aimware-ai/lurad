@@ -1,0 +1,155 @@
+.signal {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+
+.mark {
+  flex: none;
+  overflow: visible;
+}
+
+.word {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.core {
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.hollow {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.track {
+  fill: none;
+  stroke: var(--signal-subtle);
+  stroke-width: 1.5;
+}
+
+.sweep {
+  fill: none;
+  stroke: var(--signal);
+  stroke-dasharray: 28 72;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+  transform-box: view-box;
+  transform-origin: 8px 8px;
+}
+
+.check,
+.cross {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+}
+
+.check {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+
+/* Colour per state: the signal belongs to the agent acting; the rest is quiet or status. */
+.signal[data-state='offline'] {
+  color: var(--text-muted);
+}
+
+.signal[data-state='idle'] .mark {
+  color: var(--text-secondary);
+}
+
+.signal[data-state='thinking'],
+.signal[data-state='running'] {
+  color: var(--foreground);
+}
+
+.signal[data-state='thinking'] .mark,
+.signal[data-state='running'] .mark {
+  color: var(--signal);
+}
+
+.signal[data-state='waiting'] .mark {
+  color: var(--warning);
+}
+
+.signal[data-state='done'] .mark {
+  color: var(--success);
+}
+
+.signal[data-state='failed'] {
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .signal[data-state='thinking'] .core {
+    animation: breathe var(--duration-thinking) var(--ease-in-out) infinite;
+  }
+
+  .sweep {
+    animation: sweep var(--duration-running) linear infinite;
+  }
+
+  .signal[data-state='waiting'] .core {
+    animation: step var(--duration-thinking) steps(1, end) infinite;
+  }
+
+  .check {
+    animation: settle var(--duration-considered) var(--ease-enter) both;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.78);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes step {
+  0% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes settle {
+  from {
+    stroke-dashoffset: 100;
+  }
+}
