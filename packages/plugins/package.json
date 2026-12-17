@@ -1,0 +1,31 @@
+{
+  "name": "@lurad/plugins",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Lurad's plugins for the vendored DeepSeek Harness: lab, policy, audit, teach, scope",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    "./bridge": {
+      "types": "./dist/bridge.d.ts",
+      "default": "./dist/bridge.js"
+    },
+    "./lab": {
+      "types": "./dist/lab.d.ts",
+      "default": "./dist/lab.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
