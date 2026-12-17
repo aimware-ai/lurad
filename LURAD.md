@@ -27,6 +27,8 @@ Python 3.12+, uv, Docker, git.
 | Format                     | `pnpm format` and `uv run ruff format services/mirsad`                          |
 | Secret scan (full history) | `pnpm secrets`                                                                  |
 | Labs end to end (Docker)   | `pnpm test:labs` (builds lab images, runs hello-lab, needs Docker and `ssh`)    |
+| Prepare dsh for the Host   | `pnpm dsh:prepare` (installs `vendor/dsh`, bundles its exec-host daemon)        |
+| Host end to end (Docker)   | `pnpm test:host` (needs Docker, `ssh` and `pnpm dsh:prepare`)                   |
 | dsh no-telemetry test      | `pnpm test:dsh` (Linux; needs `vendor/dsh` installed, see decision 0004)        |
 | Everything CI runs         | `pnpm check`                                                                    |
 | One package                | `pnpm --filter @lurad/<name> <script>`                                          |
@@ -143,6 +145,9 @@ work that needs the college's hardware or decisions.
 - Right after a visibility change, GitHub refuses pushes as "Repository ... is disabled" for
   about 20 seconds. Wait and retry.
 - On Windows, the repo uses LF line endings (`.gitattributes`); do not let editors rewrite them.
+- Windows `ssh.exe` exits 255 silently without `ProgramData` in its environment; keep it in
+  `services/host/src/env.ts`'s allowlist. An inherited pipe used both ways deadlocks on Windows,
+  so the dsh bridge uses one pipe per direction (decision 0006).
 - `vendor/dsh` is its own pnpm workspace with its own pnpm (11.28.5) and lockfile: install and run
   it with `pnpm --dir vendor/dsh ...`. Change it only through the fork process in decision 0004,
   and keep `vendor/dsh/LURAD-FORK.md` current.
