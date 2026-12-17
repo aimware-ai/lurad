@@ -12,6 +12,7 @@
  *   lurad-evals [--arm lurad,dsh] [--repeats 3] [--filter <substr>] [--yes]
  *               [--tasks-dir DIR] [--results-dir DIR] [--env-file FILE]
  */
+import { randomBytes } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -158,7 +159,8 @@ async function main(): Promise<void> {
   }
 
   await mkdir(options.resultsDir, { recursive: true });
-  const token = `evals-${timestamp()}-${Math.random().toString(36).slice(2, 14)}`;
+  // The Host's window token is an auth credential; use a CSPRNG, as the rest of the stack does.
+  const token = `evals-${randomBytes(32).toString('base64url')}`;
   const home = await mkdtemp(join(tmpdir(), 'lurad-evals-'));
   const stamp = timestamp();
   const all: RunRecord[] = [];
