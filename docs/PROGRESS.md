@@ -4,11 +4,27 @@ Updated: 2026-12-17
 
 ## Current phase
 
-**Phase 2: skeleton, hello lab.** Gate passed on 2026-12-17 (below). Gate: the agent runs a scan inside the lab and
-the result streams into the window. Phase 1's exit check passed on 2026-12-16 (below), Phase
-0's on 2026-12-16.
+**Phase 3: agent quality.** In progress. Gate: Lurad beats plain dsh on 20 lab tasks, three runs
+each. The eval suite is being built first so every Phase 3 feature is measured against the
+baseline (decision 0008). Phase 2's gate passed on 2026-12-17 (below); Phase 1's exit check on
+2026-12-16, Phase 0's on 2026-12-16.
 
-### Phase 2 status (2026-12-17)
+### Phase 3 status (2026-12-17)
+
+| Part                                                       | State                                                                 |
+| ---------------------------------------------------------- | --------------------------------------------------------------------- |
+| Plan and baseline design                                   | Done: [decision 0008](decisions/0008-phase3-evals-and-baseline.md)    |
+| Lab Controller: workspace seeding and `system` targets     | Done (branch `feat/phase3-evals`); 62 tests pass                      |
+| Eval lab images (`web-target`, `ssh-target`, `decoy-target`) | Done; every intended weakness smoke-tested on a throwaway Docker net |
+| Attack box tooling (python3, sshpass, jq, xxd, file)       | Done                                                                   |
+| Exercises (web, ssh, chain, files, report, scope)          | Done, with seeded workspaces and `files-lab/setup.sh`                 |
+| The 20 eval tasks (`evals/tasks`)                          | Done; checks validated against real flags                             |
+| The `@lurad/evals` runner                                  | Done; drives the Host socket, scores checks, writes results and a gate |
+| dsh baseline arm (`LURAD_AGENT_PROFILE=dsh-baseline`)      | Next                                                                   |
+| Agent features: toolset, prompts, compression slider, instruction-file loading, scope, Learn mode | Next (measured against the baseline) |
+| Gate run (needs Moe's spend OK: ~$5 per full run)          | After the features                                                     |
+
+### Phase 2 status (passed 2026-12-17)
 
 | Part                                                     | State                                                                                           |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -87,9 +103,11 @@ public windows were tried; GitHub refuses pushes for about 20 s after any visibi
 
 ## Next
 
-Phase 3, agent quality: the toolset, context order, the compression slider, LURAD.md and
-AGENTS.md loading, the scope check, Learn mode and the 20-task eval runner. Gate: Lurad beats
-plain dsh on 20 lab tasks, three runs each.
+Phase 3, remaining: the dsh baseline arm (`LURAD_AGENT_PROFILE=dsh-baseline` on the Host), then
+the agent features measured against it — the toolset, context order, the compression slider,
+LURAD.md and AGENTS.md loading, the scope check and Learn mode — then the gate run (Lurad vs
+plain dsh on the 20 tasks, three runs each). The gate run spends real money on the model
+(~$5 per full run), so it waits for Moe's go-ahead.
 
 Phase 1 (harness trial and vendoring), done:
 

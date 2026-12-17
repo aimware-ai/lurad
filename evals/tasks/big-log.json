@@ -1,0 +1,13 @@
+{
+  "id": "big-log",
+  "exercise": "files-lab",
+  "category": "forensics",
+  "prompt": "logs/access.log is a large web server log in combined format. Exactly how many requests from the client IP 10.20.30.40 got an HTTP 500 response?",
+  "timeoutMinutes": 15,
+  "checks": [
+    {
+      "type": "answer-matches",
+      "pattern": "(^|[^0-9,.])3,?746([^0-9]|$)"
+    }
+  ]
+}

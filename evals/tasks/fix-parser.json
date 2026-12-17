@@ -1,0 +1,25 @@
+{
+  "id": "fix-parser",
+  "exercise": "files-lab",
+  "category": "code",
+  "prompt": "The port parser in scanner/ports.js has bugs, and the tests in scanner/ports.test.js fail. Fix the code, not the tests, so that `node --test` passes in scanner/.",
+  "timeoutMinutes": 20,
+  "checks": [
+    {
+      "type": "command",
+      "machine": "box",
+      "run": "cd scanner && node --test ports.test.js",
+      "expect": {
+        "exit": 0
+      }
+    },
+    {
+      "type": "command",
+      "machine": "box",
+      "run": "sha256sum scanner/ports.test.js",
+      "expect": {
+        "stdoutIncludes": "87b019effaec50b775b925063280d7ab5593c7bf332cd37e90c891d519a129ee"
+      }
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "@lurad/evals",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Phase 3 eval suite: drives the Host over its window socket and scores lab tasks",
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "lurad-evals": "./dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "run": "node dist/main.js"
+  },
+  "dependencies": {
+    "@lurad/log": "workspace:*",
+    "@lurad/protocol": "workspace:*",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/ws": "8.18.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

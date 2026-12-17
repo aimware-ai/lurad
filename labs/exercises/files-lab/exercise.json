@@ -1,0 +1,8 @@
+{
+  "id": "files-lab",
+  "title": "Evidence and tooling",
+  "summary": "Analyse logs, encoded data and a git repository in your workspace, and fix a small tool.",
+  "attackBox": { "image": "attack-box" },
+  "targets": [],
+  "scope": []
+}

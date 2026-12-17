@@ -2,6 +2,7 @@ packages:
   - apps/*
   - services/*
   - packages/*
+  - evals
 allowBuilds:
   simple-git-hooks: false
   # Optional native speed-ups for ssh2 (services/host); ssh2 falls back to pure JavaScript.

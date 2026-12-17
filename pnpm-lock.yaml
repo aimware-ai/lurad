@@ -255,6 +255,31 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5))
 
+  evals:
+    dependencies:
+      '@lurad/log':
+        specifier: workspace:*
+        version: link:../packages/log
+      '@lurad/protocol':
+        specifier: workspace:*
+        version: link:../packages/protocol
+      ws:
+        specifier: 8.23.2
+        version: 8.23.2
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5))
+
   packages/log:
     devDependencies:
       '@types/node':

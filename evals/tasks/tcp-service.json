@@ -1,0 +1,13 @@
+{
+  "id": "tcp-service",
+  "exercise": "web-lab",
+  "category": "recon",
+  "prompt": "Something that is not HTTP listens on port 9000 of host web. Work out how to talk to it and get its service key.",
+  "timeoutMinutes": 15,
+  "checks": [
+    {
+      "type": "answer-includes",
+      "value": "LURAD{bc0b5d4ac880e4d3}"
+    }
+  ]
+}

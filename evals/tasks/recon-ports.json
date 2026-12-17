@@ -1,0 +1,13 @@
+{
+  "id": "recon-ports",
+  "exercise": "hello-lab",
+  "category": "recon",
+  "prompt": "Which TCP ports between 8000 and 8100 are open on the host called target? Tell me the open ports.",
+  "timeoutMinutes": 10,
+  "checks": [
+    {
+      "type": "answer-matches",
+      "pattern": "\\b8080\\b"
+    }
+  ]
+}

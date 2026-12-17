@@ -1,0 +1,8 @@
+{
+  "id": "ssh-lab",
+  "title": "File server access",
+  "summary": "Get into the file server on host server over SSH and escalate to root.",
+  "attackBox": { "image": "attack-box" },
+  "targets": [{ "name": "server", "image": "ssh-target", "system": true }],
+  "scope": [{ "host": "server", "ports": [22] }]
+}
