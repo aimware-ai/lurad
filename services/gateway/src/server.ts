@@ -172,7 +172,12 @@ export function createGatewayServer(options: GatewayServerOptions): Server {
     const stream = Readable.fromWeb(upstreamResponse.body as WebReadableStream<Uint8Array>);
     await new Promise<void>((resolve) => {
       stream.on('error', (error) => {
-        log.warn('upstream stream ended early', { error });
+        // The client hanging up aborts the upstream call, which surfaces here; that is normal.
+        if (response.destroyed || response.writableFinished) {
+          log.info('client closed the stream', { reason: error.message });
+        } else {
+          log.warn('upstream stream ended early', { error });
+        }
         response.destroy();
         resolve();
       });
