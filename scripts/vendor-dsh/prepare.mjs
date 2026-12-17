@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Prepare vendor/dsh for the Lurad Host: install its own workspace (its pinned pnpm and
-// lockfile) and build the exec-host daemon bundle that dsh copies into the student's lab.
-// The Host runs dsh from source, so nothing else needs building.
+// lockfile), build the exec-host daemon bundle that dsh copies into the student's lab, and on
+// Linux and macOS build the small flock addon dsh's session store locks its files with (needs a
+// C compiler, `cc`; on Windows the step does nothing). The Host runs dsh from source, so
+// nothing else needs building.
 //
 //   pnpm dsh:prepare
 
@@ -43,6 +45,7 @@ if (!existsSync(path.join(dsh, 'package.json'))) {
 }
 
 step('install vendor/dsh from its lockfile', ['install', '--frozen-lockfile'], dsh);
+step('build the flock addon for this platform', ['run', 'build:native-system'], dsh);
 step(
   'compile the exec-host package and its references',
   ['exec', 'tsc-compat', '-b', 'packages/experimental/exec-host/tsconfig.json'],

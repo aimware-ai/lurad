@@ -27,7 +27,7 @@ Python 3.12+, uv, Docker, git.
 | Format                     | `pnpm format` and `uv run ruff format services/mirsad`                          |
 | Secret scan (full history) | `pnpm secrets`                                                                  |
 | Labs end to end (Docker)   | `pnpm test:labs` (builds lab images, runs hello-lab, needs Docker and `ssh`)    |
-| Prepare dsh for the Host   | `pnpm dsh:prepare` (installs `vendor/dsh`, bundles its exec-host daemon)        |
+| Prepare dsh for the Host   | `pnpm dsh:prepare` (installs `vendor/dsh`, its daemon; on Linux needs `cc`)     |
 | Host end to end (Docker)   | `pnpm test:host` (needs Docker, `ssh` and `pnpm dsh:prepare`)                   |
 | dsh no-telemetry test      | `pnpm test:dsh` (Linux; needs `vendor/dsh` installed, see decision 0004)        |
 | Everything CI runs         | `pnpm check`                                                                    |

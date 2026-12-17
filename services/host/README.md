@@ -9,7 +9,8 @@ lab access: [decision 0005](../../docs/decisions/0005-lab-access-and-docker-back
 ## Run it
 
 ```sh
-pnpm install && pnpm dsh:prepare      # once: vendor/dsh and its exec-host daemon
+pnpm install && pnpm dsh:prepare      # once: vendor/dsh, its exec-host daemon and, on Linux
+                                      # or macOS, dsh's flock addon (needs a C compiler)
 pnpm --filter @lurad/host... build
 printf '%s\n' "$LURAD_HOST_TOKEN" | pnpm --filter @lurad/host start
 ```
