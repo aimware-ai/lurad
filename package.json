@@ -16,6 +16,7 @@
     "format": "prettier --write .",
     "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm test && pnpm secrets",
     "secrets": "node scripts/gitleaks.mjs git",
+    "test:labs": "turbo run build --filter=@lurad/lab-controller... && pnpm --filter @lurad/lab-controller test:docker",
     "test:dsh": "node --test --test-concurrency=1 \"scripts/vendor-dsh/*.test.mjs\"",
     "prepare": "simple-git-hooks"
   },
