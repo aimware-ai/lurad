@@ -26,6 +26,7 @@ Python 3.12+, uv, Docker, git.
 | Typecheck                  | `pnpm typecheck`                                                                |
 | Format                     | `pnpm format` and `uv run ruff format services/mirsad`                          |
 | Secret scan (full history) | `pnpm secrets`                                                                  |
+| dsh no-telemetry test      | `pnpm test:dsh` (Linux; needs `vendor/dsh` installed, see decision 0004)        |
 | Everything CI runs         | `pnpm check`                                                                    |
 | One package                | `pnpm --filter @lurad/<name> <script>`                                          |
 | Python tests only          | `uv run --directory services/mirsad pytest`                                     |
@@ -47,7 +48,7 @@ packages/protocol/     Shared event and RPC types (@lurad/protocol)
 packages/plugins/      Lurad plugins: lab, policy, audit, teach, scope
 packages/tools/        Tool definitions and "model experience" notes; Mirsad TS client
 packages/prompts/      System prompt sections per model, versioned
-vendor/dsh/            DeepSeek Harness at one pinned commit, telemetry removed
+vendor/dsh/            DeepSeek Harness at one pinned commit, telemetry removed (LURAD-FORK.md)
 labs/                  Attack box and target images; one folder per exercise
 evals/                 20+ lab tasks with pass/fail checks, the runner, results
 deploy/                vLLM, server and update-server configs
@@ -140,3 +141,6 @@ work that needs the college's hardware or decisions.
 - Right after a visibility change, GitHub refuses pushes as "Repository ... is disabled" for
   about 20 seconds. Wait and retry.
 - On Windows, the repo uses LF line endings (`.gitattributes`); do not let editors rewrite them.
+- `vendor/dsh` is its own pnpm workspace with its own pnpm (11.28.5) and lockfile: install and run
+  it with `pnpm --dir vendor/dsh ...`. Change it only through the fork process in decision 0004,
+  and keep `vendor/dsh/LURAD-FORK.md` current.

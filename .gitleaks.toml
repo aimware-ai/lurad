@@ -1,0 +1,26 @@
+# gitleaks configuration for Lurad: the default rules, plus one narrow allowlist.
+# gitleaks reads this file automatically from the scanned repository root.
+
+[extend]
+useDefault = true
+
+# Fake values in the vendored DeepSeek Harness test fixtures (placeholder keys such as
+# "sk-0123456789", patterned hex tokens in QQ adapter fixtures, a test digest, a git ref) and
+# a minified line in an upstream npm patch. Each was read and judged fake when dsh was
+# vendored (docs/decisions/0004-vendor-dsh.md). Only these files, only this rule.
+[[allowlists]]
+description = "vendor/dsh upstream test fixtures and patch (reviewed fake values)"
+targetRules = ["generic-api-key"]
+paths = [
+  '''^vendor/dsh/packages/client/ui-settings-models/tests/components\.client\.spec\.tsx$''',
+  '''^vendor/dsh/packages/experimental/client-ui-forge/tests/review\.client\.spec\.tsx$''',
+  '''^vendor/dsh/packages/experimental/exec-host-ssh/tests/runtime-platform\.spec\.ts$''',
+  '''^vendor/dsh/packages/experimental/forge-gitlab/tests/description\.spec\.ts$''',
+  '''^vendor/dsh/packages/experimental/liveshare/tests/tunnel-supervision-unit\.spec\.ts$''',
+  '''^vendor/dsh/packages/host/device-hub/tests/apply\.client\.spec\.ts$''',
+  '''^vendor/dsh/packages/session/session-telemetry/tests/redact\.spec\.ts$''',
+  # In the unmodified upstream copy only; the package is removed by the telemetry commit.
+  '''^vendor/dsh/packages/session/session-telemetry-otel/tests/loader-composition\.e2e\.ts$''',
+  '''^vendor/dsh/patches/lexical@0\.49\.0\.patch$''',
+  '''^vendor/dsh/vendor/im/adapter-qq/tests/fixtures/(empty-message|group-at-message|group-at-message-media|group-at-message-quote)\.json$''',
+]

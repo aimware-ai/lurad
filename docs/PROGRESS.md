@@ -4,14 +4,27 @@ Updated: 2026-12-16
 
 ## Current phase
 
-**Phase 0: the repo.** Exit check passed on 2026-12-16. Next: Phase 1.
+**Phase 1: harness trial and vendoring.** Exit check passed on 2026-12-16 (below). Next:
+Phase 2. Phase 0's exit check passed on 2026-12-16.
 
 Org Actions billing blocks private-repo runs. By Moe's rule (2026-12-16) the repo stays
 **public while the build is in progress**, so CI runs, and goes back to private when the task
 is finished. It has been public since 18:23:40 UTC on 2026-12-16. Before that, three short
 public windows were tried; GitHub refuses pushes for about 20 s after any visibility change.
 
-### Exit check results (2026-12-16)
+### Phase 1 exit check (2026-12-16)
+
+| Check                                                                                    | Result                                                                                     |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| No-telemetry test (`pnpm test:dsh`): headless dsh run, mock model, refusing proxy        | Pass on the fork, 10 of 10                                                                 |
+| Same test against untouched upstream (negative control)                                  | Fails as expected: identity headers and `dsh_session_log`, `dsh_plugin_packages` fields    |
+| dsh's own `pnpm run typecheck` on the fork                                               | Pass, 5 of 5 gates                                                                         |
+| dsh package, vendor and app suites (`vitest run packages vendor apps`), fork vs upstream | No new failures: 18 fork-only failures fixed or passed on rerun (details in decision 0004) |
+| Vendored files match upstream blob for blob before the fork commit                       | Pass, 20,549 files                                                                         |
+| Decision record for the pinned commit                                                    | [0004](decisions/0004-vendor-dsh.md)                                                       |
+| Walkthrough                                                                              | [`docs/notes/dsh-walkthrough.md`](notes/dsh-walkthrough.md)                                |
+
+### Phase 0 exit check (2026-12-16)
 
 | Check                                                                         | Result                                       |
 | ----------------------------------------------------------------------------- | -------------------------------------------- |
@@ -44,7 +57,9 @@ public windows were tried; GitHub refuses pushes for about 20 s after any visibi
 
 ## Next
 
-Phase 1 (harness trial and vendoring) has started.
+Phase 2 (desktop shell and gateway) is next.
+
+Phase 1 (harness trial and vendoring), done:
 
 - Done: dsh's outbound paths found and verified in its source at commit `d87fa15`; see
   [`docs/notes/dsh-telemetry.md`](notes/dsh-telemetry.md). There are five paths. The
@@ -54,10 +69,14 @@ Phase 1 (harness trial and vendoring) has started.
   behind a proxy that strips its telemetry ([`scripts/dsh-trial/`](../scripts/dsh-trial/README.md)).
   The first real request already had the telemetry removed. One run meant for the mock went
   to the real API because of a Compose quirk, now documented; its telemetry was stripped too.
-- Next: decide what to vendor (dsh is a ~488 MB monorepo; only the host-side packages Lurad
-  needs should come in), pin the commit in a decision record, remove the five paths, write
-  the no-telemetry test against a mock model server, and write
-  `docs/notes/dsh-walkthrough.md`.
+- Done: dsh vendored into `vendor/dsh` at `d87fa15` (decision 0004). Copying a slice was not
+  viable: the CLI needs 392 of 477 workspace packages. A sixth, desktop-only outbound path
+  (remote configuration) was found. All six paths are deleted, not switched off; the fork's
+  changes are listed in `vendor/dsh/LURAD-FORK.md`.
+- Done: the no-telemetry test and a CI job (`dsh`) that installs the fork, typechecks it and
+  runs the test on every push.
+- Done: [`docs/notes/dsh-walkthrough.md`](notes/dsh-walkthrough.md) (loop, tools, approvals,
+  Cordis plugins, and what Lurad has to add for its instruction-file and compression specs).
 
 ## Open questions for Moe
 
@@ -68,8 +87,7 @@ Phase 1 (harness trial and vendoring) has started.
    app with its notice, but never published as a kit on its own.
 1. LICENSE names "Aimware Labs" as the copyright holder, proprietary and confidential. Is that
    the right holder and licence?
-2. Phase 1 needs a DeepSeek API key in `.env` (`DEEPSEEK_API_KEY`). Without it, dsh runs only
-   against a small local Ollama model, for plumbing tests.
+2. Answered: the DeepSeek API key is in `.env` (`DEEPSEEK_API_KEY`), used for the Phase 1 trial.
 3. GitHub Free gives private repos no branch protection (confirmed: the API answers "Upgrade to GitHub Pro or make this repository public"), so "merge only when CI is green" is
    kept by discipline. Upgrading the org to GitHub Team would enforce it. That costs money, so
    it is your call.

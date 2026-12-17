@@ -34,6 +34,28 @@ jobs:
       - run: pnpm build
       - run: pnpm test
 
+  dsh:
+    name: Vendored DeepSeek Harness (typecheck, no telemetry)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # vendor/dsh pins its own pnpm (11.28.5) in its package.json; Lurad's root pins 12.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: vendor/dsh/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          cache-dependency-path: vendor/dsh/pnpm-lock.yaml
+      - run: pnpm --dir vendor/dsh install --frozen-lockfile
+      - run: pnpm --dir vendor/dsh run build:native-system
+      - run: pnpm --dir vendor/dsh run typecheck
+      # Runs the dsh CLI headless against a local mock model behind a refusing proxy and fails
+      # on any telemetry header, log-upload field or outbound connection (decision 0004).
+      - run: node --test --test-concurrency=1 "scripts/vendor-dsh/*.test.mjs"
+
   gitleaks:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-24.04
