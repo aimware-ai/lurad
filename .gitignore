@@ -11,6 +11,7 @@ build/
 
 # Test output
 coverage/
+test-results/
 .vitest-cache/
 
 # Python

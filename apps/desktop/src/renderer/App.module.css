@@ -1,0 +1,72 @@
+/* A column: the bar and any notices take what they need, the workspace takes the rest. */
+.app {
+  display: flex;
+  height: 100vh;
+  flex-direction: column;
+  background: var(--background);
+}
+
+.top {
+  display: flex;
+  flex: none;
+  min-height: 48px;
+  align-items: center;
+  gap: var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 var(--space-4);
+}
+
+.wordmark {
+  display: block;
+  height: 15px;
+  width: auto;
+}
+
+.lab {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  border-inline-start: 1px solid var(--border);
+  padding-inline-start: var(--space-5);
+}
+
+.exercise {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.signal {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  justify-content: center;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.notices {
+  display: grid;
+  max-height: 40vh;
+  flex: none;
+  overflow-y: auto;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.work {
+  min-height: 0;
+  flex: 1;
+  padding: var(--space-3);
+}
+
+.result {
+  list-style: none;
+}

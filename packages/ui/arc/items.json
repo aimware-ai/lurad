@@ -1,0 +1,215 @@
+{
+  "registry": "https://uiarc.dev/r/",
+  "items": {
+    "alert": {
+      "fetched": "2026-12-17",
+      "dependencies": [
+        "lucide-react",
+        "motion"
+      ],
+      "registryDependencies": [
+        "arc-motion-tokens"
+      ],
+      "files": [
+        {
+          "path": "alert/alert.tsx",
+          "sha256": "ddcd481e2ebc6a1cbf6f053d6de1817d5dfd40b347e0bea561cc9fda2ea54950"
+        },
+        {
+          "path": "alert/alert.module.css",
+          "sha256": "f3c63701759a949dd669d44dd33bb105cfff4be0426ae0cb859b2609cea25c34"
+        }
+      ]
+    },
+    "arc-motion-tokens": {
+      "fetched": "2026-12-17",
+      "dependencies": [],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "motion-tokens.ts",
+          "sha256": "882069888146c8f52435777dd5f147c465df14f24ae5b2226c127fa54808aec3"
+        },
+        {
+          "path": "lib/motion-tokens.ts",
+          "sha256": "bec65d2e1b180dd3c574edc60cf84e0fa336e7ff8640eba0c70bcf0ae765fb8a"
+        }
+      ]
+    },
+    "badge": {
+      "fetched": "2026-12-17",
+      "dependencies": [
+        "motion"
+      ],
+      "registryDependencies": [
+        "arc-motion-tokens"
+      ],
+      "files": [
+        {
+          "path": "badge/badge.tsx",
+          "sha256": "c0927a45e77f340acc01d24b7b95b6097f81a4f9c2ddf99c79fa9de75fbe60b2"
+        },
+        {
+          "path": "badge/badge.module.css",
+          "sha256": "31709106e0035932ef72eafc7a035c24e468d314e6bb64c5d65efe4df907718c"
+        }
+      ]
+    },
+    "button": {
+      "fetched": "2026-12-17",
+      "dependencies": [
+        "motion"
+      ],
+      "registryDependencies": [
+        "arc-motion-tokens"
+      ],
+      "files": [
+        {
+          "path": "button/button.tsx",
+          "sha256": "c531a0d3d7b7bd8c3df44b50ecf5e3c10d65c528ae529fa4e63ed968fdfe44f5"
+        },
+        {
+          "path": "button/button.module.css",
+          "sha256": "3577295f022f3ddd4de6039ad370cf3ff5d6eff5eb54e066efc9a16e15d35e8d"
+        }
+      ]
+    },
+    "code-block": {
+      "fetched": "2026-12-17",
+      "dependencies": [
+        "lucide-react",
+        "motion"
+      ],
+      "registryDependencies": [
+        "arc-motion-tokens",
+        "copy-button"
+      ],
+      "files": [
+        {
+          "path": "code-block/code-block.tsx",
+          "sha256": "af1c47e8f90e1287c4f26c30354250746809ddb97a3a4a30f8d83f0260c59379"
+        },
+        {
+          "path": "code-block/code-block.module.css",
+          "sha256": "a6e2fffba4478ce0d470ee52f138ed52a12b7be25925ddcff4269e2381b5f2b1"
+        }
+      ]
+    },
+    "copy-button": {
+      "fetched": "2026-12-17",
+      "dependencies": [
+        "motion"
+      ],
+      "registryDependencies": [
+        "arc-motion-tokens"
+      ],
+      "files": [
+        {
+          "path": "copy-button/copy-button.tsx",
+          "sha256": "722937e7d591a2ee8cf61413a091b2e35d478bde879528dfad14aba40e61448a"
+        },
+        {
+          "path": "copy-button/copy-button.module.css",
+          "sha256": "833ce5050970e5c298f545cfa6cf457dabad022822fa5e518e4431cf36446080"
+        },
+        {
+          "path": "lib/use-copy-feedback.ts",
+          "sha256": "176429f080b59a2a37a8211a2a7fc29a49d350a66601a69ee359ee3ea4836202"
+        }
+      ]
+    },
+    "resizable-panels": {
+      "fetched": "2026-12-17",
+      "dependencies": [
+        "lucide-react",
+        "motion"
+      ],
+      "registryDependencies": [
+        "arc-motion-tokens"
+      ],
+      "files": [
+        {
+          "path": "resizable-panels/resizable-panels.tsx",
+          "sha256": "398523f0602c829ef3f2f3899a3b0ca673324dd6b41cf872450a59514e6e42bd"
+        },
+        {
+          "path": "resizable-panels/resizable-panels.module.css",
+          "sha256": "3d695c6a6a634b4422258005d230d3ae85dd0512966a01ff96f5d2b6575ae747"
+        }
+      ]
+    },
+    "scroll-area": {
+      "fetched": "2026-12-17",
+      "dependencies": [],
+      "registryDependencies": [],
+      "files": [
+        {
+          "path": "scroll-area/scroll-area.tsx",
+          "sha256": "82c53c56af335d0a6d808ecd4cbb3c97e8fa83ca56ccd35f71605ae8dd8b0891"
+        },
+        {
+          "path": "scroll-area/scroll-area.module.css",
+          "sha256": "904fdc63e0f818ad95ea148637dcbdd3e1a7c29408928fae2126f26abdf21bbb"
+        }
+      ]
+    },
+    "text-shimmer": {
+      "fetched": "2026-12-17",
+      "dependencies": [
+        "motion"
+      ],
+      "registryDependencies": [
+        "arc-motion-tokens"
+      ],
+      "files": [
+        {
+          "path": "text-shimmer/text-shimmer.tsx",
+          "sha256": "021bfe6d2ae791f2e4e3832473e2bb76b01e929aded277025810013045950236"
+        },
+        {
+          "path": "text-shimmer/text-shimmer.module.css",
+          "sha256": "a16da76e363bd7cec888c848b67043f5e1000f8bf9f1b3cc57a0dd01109ace4b"
+        }
+      ]
+    },
+    "textarea": {
+      "fetched": "2026-12-17",
+      "dependencies": [
+        "motion"
+      ],
+      "registryDependencies": [
+        "arc-motion-tokens"
+      ],
+      "files": [
+        {
+          "path": "textarea/textarea.tsx",
+          "sha256": "1ed43b87e45b04180f1c6b8b3b7543e071bed3a6fcb2033e98015c77a8b7135a"
+        },
+        {
+          "path": "textarea/textarea.module.css",
+          "sha256": "2a1cc11615055e64647073add1a78e6373a25cfe776beb411386d87a4bdc7af9"
+        }
+      ]
+    },
+    "tooltip": {
+      "fetched": "2026-12-17",
+      "dependencies": [
+        "@radix-ui/react-tooltip",
+        "motion"
+      ],
+      "registryDependencies": [
+        "arc-motion-tokens"
+      ],
+      "files": [
+        {
+          "path": "tooltip/tooltip.tsx",
+          "sha256": "25ad5ea2b707da617e055f0c2fd9bcf8776775ad658e67f3e9176f3030855f9b"
+        },
+        {
+          "path": "tooltip/tooltip.module.css",
+          "sha256": "a6126eda83bbbc1164018ad9df811f437098167077ca493ec5c06538e7f901f4"
+        }
+      ]
+    }
+  }
+}

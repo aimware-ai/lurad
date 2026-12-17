@@ -1,0 +1,70 @@
+/*
+ * Lurad's base layer: page defaults, focus, selection and scrollbars, on Lurad's tokens.
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background: var(--accent-subtle);
+  color: var(--foreground);
+}
+
+/*
+ * Focus: a keyboard user always sees where they are (a hairline outline in the mark's white);
+ * a pointer click draws nothing. Text fields show focus with their border instead, and
+ * script-only focus targets (tabindex="-1") draw nothing.
+ */
+:focus:not(:focus-visible),
+:is(
+  input:not([type='checkbox'], [type='radio'], [type='button'], [type='submit']),
+  textarea,
+  [tabindex='-1']
+):focus {
+  outline: none;
+}
+
+:focus-visible:not(input, textarea, [tabindex='-1']) {
+  outline: 1.5px solid var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* Thin scrollbars that sit back until used. */
+* {
+  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}

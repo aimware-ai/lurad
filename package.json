@@ -18,6 +18,8 @@
     "secrets": "node scripts/gitleaks.mjs git",
     "test:labs": "turbo run build --filter=@lurad/lab-controller... && pnpm --filter @lurad/lab-controller test:docker",
     "test:host": "turbo run build --filter=@lurad/host... && pnpm --filter @lurad/host test:docker",
+    "test:visual": "turbo run build --filter=@lurad/desktop... && pnpm --filter @lurad/desktop test:visual",
+    "test:window": "turbo run build --filter=@lurad/desktop... && pnpm --filter @lurad/desktop test:window",
     "dsh:prepare": "node scripts/vendor-dsh/prepare.mjs",
     "test:dsh": "node --test --test-concurrency=1 \"scripts/vendor-dsh/*.test.mjs\"",
     "prepare": "simple-git-hooks"

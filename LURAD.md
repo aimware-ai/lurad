@@ -29,6 +29,9 @@ Python 3.12+, uv, Docker, git.
 | Labs end to end (Docker)   | `pnpm test:labs` (builds lab images, runs hello-lab, needs Docker and `ssh`)    |
 | Prepare dsh for the Host   | `pnpm dsh:prepare` (installs `vendor/dsh`, its daemon; on Linux needs `cc`)     |
 | Host end to end (Docker)   | `pnpm test:host` (needs Docker, `ssh` and `pnpm dsh:prepare`)                   |
+| Window visual snapshots    | `pnpm test:visual` (Playwright on Electron; Linux in CI under Xvfb)             |
+| Window end to end (Docker) | `pnpm test:window` (the Phase 2 gate in the window; needs `pnpm dsh:prepare`)   |
+| Fetch UIArc source         | `node scripts/uiarc/fetch.mjs <items...>` (see `packages/ui/arc/README.md`)     |
 | dsh no-telemetry test      | `pnpm test:dsh` (Linux; needs `vendor/dsh` installed, see decision 0004)        |
 | Everything CI runs         | `pnpm check`                                                                    |
 | One package                | `pnpm --filter @lurad/<name> <script>`                                          |
@@ -79,14 +82,14 @@ docs/                  Blueprint, decisions, progress, notes, screenshots
 ## UI rules (non-negotiable)
 
 - UIArc is used throughout, never as it ships. Arc source is copied into `packages/ui/arc`.
-- Screens import only from `packages/ui`, never from `packages/ui/arc` (a lint rule enforces
-  this from Phase 2).
+- Screens import only from `packages/ui`, never from `packages/ui/arc` (ESLint enforces it).
 - No Arc default token values anywhere; a stylelint rule fails the build.
 - Lurad tokens: dark-first palette from the wordmark (white on deep ink), one signal colour that
   means "the agent is acting", a monospaced face for code and terminals, a text face with
   Arabic and Latin. Motion carries meaning (thinking, running a tool, awaiting approval,
   finished); reduced-motion handling stays on.
-- Every Lurad component has a visual snapshot test.
+- Every Lurad component has a visual snapshot test: add it to the desktop gallery
+  (`apps/desktop/src/renderer/gallery.tsx`) and record its baseline on purpose.
 - Review question on every screen: would someone who knows Arc recognise it as stock?
 - Only the free UIArc core until Moe confirms an Arc Pro purchase. The free core is MIT
   (Copyright (c) 2026 Elia Kuratli): keep that notice in every copied file. Arc Pro source, if

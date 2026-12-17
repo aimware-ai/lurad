@@ -1,0 +1,14 @@
+.terminal {
+  min-height: 0;
+  flex: 1;
+  padding: var(--space-2) 0 0 var(--space-3);
+  background: var(--surface-sunken);
+}
+
+.terminal :global(.xterm) {
+  height: 100%;
+}
+
+.terminal :global(.xterm-viewport) {
+  background: var(--surface-sunken) !important;
+}

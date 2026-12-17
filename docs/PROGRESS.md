@@ -4,7 +4,7 @@ Updated: 2026-12-17
 
 ## Current phase
 
-**Phase 2: skeleton, hello lab.** In progress. Gate: the agent runs a scan inside the lab and
+**Phase 2: skeleton, hello lab.** Gate passed on 2026-12-17 (below). Gate: the agent runs a scan inside the lab and
 the result streams into the window. Phase 1's exit check passed on 2026-12-16 (below), Phase
 0's on 2026-12-16.
 
@@ -16,12 +16,26 @@ the result streams into the window. Phase 1's exit check passed on 2026-12-16 (b
 | Lab images, `hello-lab`, Lab Controller (Docker backend) | Done, merged (PR #7); `pnpm test:labs` in CI                                                    |
 | Model gateway (DeepSeek Messages API, fixed sampling)    | Done, merged (PR #7)                                                                            |
 | Lurad Host on dsh, lab and bridge plugins, window socket | Done: [decision 0006](decisions/0006-host-process-and-window-socket.md); `pnpm test:host` in CI |
-| `packages/ui` on UIArc with Lurad tokens                 | Next                                                                                            |
-| Electron window: chat and terminal                       | Next                                                                                            |
+| `packages/ui` on UIArc with Lurad tokens                 | Done: [decision 0007](decisions/0007-ui-package-and-electron-window.md); stylelint token rules  |
+| Electron window: chat and terminal                       | Done: decision 0007; `pnpm test:visual` and `pnpm test:window` in CI                            |
+| Gate in the window                                       | Passed: real model in the window (below); in CI on Linux, run 50091536913                       |
 
 Checked by hand on 2026-12-17 with the real DeepSeek API through the gateway: the agent ran
 `nmap -sT` in hello-lab's attack box, found 8080 open, and its reasoning, text and tool calls
 streamed live over the window socket; Stop ended a running command in about 100 ms.
+
+**Gate, in the window (2026-12-17).** With the real DeepSeek API, the built window started the
+Host, the student pressed Start lab, the terminal connected as `student@box`, and the message
+"Scan the target in my lab for open TCP ports between 8000 and 8100" made the agent run
+`nmap -sT -Pn -p 8000-8100 target` in the attack box. Each tool run appeared while it ran and
+its output and the final answer streamed in: 8080/tcp open, `hello-lab/1.0` over HTTP. Screenshots:
+[running](screenshots/phase2-window-running.png), [finished](screenshots/phase2-window-scan.png).
+The same flow runs in CI against a scripted model (`pnpm test:window`).
+
+Seen in that run, not yet scheduled: the agent's answers are Markdown and show as plain text
+(with `**`), and long tool output (an nmap fingerprint) takes much of the transcript. No phase
+gate names these; the plan is to render safe Markdown and fold long output during Phase 3,
+alongside the toolset work.
 
 Org Actions billing blocks private-repo runs. By Moe's rule (2026-12-16) the repo stays
 **public while the build is in progress**, so CI runs, and goes back to private when the task
@@ -73,8 +87,9 @@ public windows were tried; GitHub refuses pushes for about 20 s after any visibi
 
 ## Next
 
-Phase 2: `packages/ui` on copied UIArc source with Lurad's tokens, then the Electron window
-(chat, agent events, terminal) on the Host's socket, then the gate.
+Phase 3, agent quality: the toolset, context order, the compression slider, LURAD.md and
+AGENTS.md loading, the scope check, Learn mode and the 20-task eval runner. Gate: Lurad beats
+plain dsh on 20 lab tasks, three runs each.
 
 Phase 1 (harness trial and vendoring), done:
 

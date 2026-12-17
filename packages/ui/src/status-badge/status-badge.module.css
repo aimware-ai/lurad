@@ -1,0 +1,19 @@
+.badge {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.02em;
+}
+
+/* Work in progress (a lab starting) pulses its dot; reduced motion keeps it still. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Arc's badge draws its dot as a span inside an aria-hidden icon slot. */
+  .busy [aria-hidden='true'] > span {
+    animation: pulse var(--duration-thinking) var(--ease-in-out) infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
