@@ -4,7 +4,7 @@ Updated: 2026-12-17
 
 ## Current phase
 
-**Phase 2: skeleton, hello lab.** In progress. Gate: the agent runs a scan inside the lab and
+**Phase 2: skeleton, hello lab.** Gate passed on 2026-12-17 (below). Gate: the agent runs a scan inside the lab and
 the result streams into the window. Phase 1's exit check passed on 2026-12-16 (below), Phase
 0's on 2026-12-16.
 
@@ -18,7 +18,7 @@ the result streams into the window. Phase 1's exit check passed on 2026-12-16 (b
 | Lurad Host on dsh, lab and bridge plugins, window socket | Done: [decision 0006](decisions/0006-host-process-and-window-socket.md); `pnpm test:host` in CI |
 | `packages/ui` on UIArc with Lurad tokens                 | Done: [decision 0007](decisions/0007-ui-package-and-electron-window.md); stylelint token rules  |
 | Electron window: chat and terminal                       | Done: decision 0007; `pnpm test:visual` and `pnpm test:window` in CI                            |
-| Gate in the window                                       | Passed locally (below); CI run pending on the PR                                                |
+| Gate in the window                                       | Passed: real model in the window (below); in CI on Linux, run 50091536913                       |
 
 Checked by hand on 2026-12-17 with the real DeepSeek API through the gateway: the agent ran
 `nmap -sT` in hello-lab's attack box, found 8080 open, and its reasoning, text and tool calls
@@ -87,8 +87,9 @@ public windows were tried; GitHub refuses pushes for about 20 s after any visibi
 
 ## Next
 
-Phase 2: merge the window PR once CI is green (Linux visual baselines are recorded from CI's
-first run), then the Phase 2 report. Then Phase 3.
+Phase 3, agent quality: the toolset, context order, the compression slider, LURAD.md and
+AGENTS.md loading, the scope check, Learn mode and the 20-task eval runner. Gate: Lurad beats
+plain dsh on 20 lab tasks, three runs each.
 
 Phase 1 (harness trial and vendoring), done:
 
