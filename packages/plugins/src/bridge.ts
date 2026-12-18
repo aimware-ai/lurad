@@ -110,9 +110,10 @@ const FORWARDED_CHUNKS = new Set([
   'reasoning-delta',
   'tool-call-delta',
 ]);
-/** A Host line longer than this is not a command the Host sends; drop it. The Host's commands and
- * tool results are small (a cancel, or a scan's open-port list), so this stays a tight bound. */
-const MAX_IN_LINE = 4096;
+/** A Host line longer than this is dropped. Most Host commands are tiny (a cancel, a scan's open
+ * ports), but `read_spill` returns a recovered tool output (the Host caps it well under this), so
+ * the bound is generous. The inbound pipe is Host-to-dsh and carries no untrusted data. */
+const MAX_IN_LINE = 1_048_576;
 
 /** How long a `luradBridge` request waits for the Host before it resolves as a failure. */
 const REQUEST_TIMEOUT_MS = 180_000;

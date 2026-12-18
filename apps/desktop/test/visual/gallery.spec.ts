@@ -14,6 +14,7 @@ const FRAMES = [
   'agent-signal',
   'button',
   'status-badge',
+  'context-slider',
   'notice',
   'composer',
   'transcript',

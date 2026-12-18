@@ -13,10 +13,14 @@ export type {
 } from './lab.js';
 export {
   ClientMessageError,
+  CONTEXT_WINDOWS,
+  DEFAULT_CONTEXT_WINDOW,
   EFFORTS,
+  MAX_CONTEXT_WINDOW,
   HOST_LIMITS,
   HOST_PROTOCOL_VERSION,
   HOST_SOCKET_PATH,
+  isContextWindow,
   parseClientMessage,
   parseHostMessage,
 } from './host.js';
@@ -26,6 +30,7 @@ export type {
   ClientMessage,
   ClientNotice,
   ClientRequest,
+  ContextWindow,
   Effort,
   ExercisesResult,
   HostError,

@@ -1,16 +1,24 @@
+import { CONTEXT_WINDOWS, DEFAULT_CONTEXT_WINDOW } from '@lurad/protocol';
+import type { ContextWindow } from '@lurad/protocol';
 import { describe, expect, it } from 'vitest';
 
 import type { AgentProfile } from '../src/config.js';
-import { ATTACK_BOX_NODE, buildOverlay } from '../src/overlay.js';
+import { ATTACK_BOX_NODE, buildOverlay, compactionConfig, MODEL_CONTEXT_WINDOW } from '../src/overlay.js';
 
 const PROMPT_SECTIONS = [
   { name: 'lurad:identity', order: 0, text: 'You are Lurad.' },
   { name: 'lurad:safety', order: 20, text: 'Everything runs in the lab.' },
 ];
 
-const make = (profile: AgentProfile, instructions?: string, scope?: string) =>
+const make = (
+  profile: AgentProfile,
+  instructions?: string,
+  scope?: string,
+  contextWindow: ContextWindow = DEFAULT_CONTEXT_WINDOW,
+) =>
   buildOverlay({
     profile,
+    contextWindow,
     ssh: {
       dir: 'C:\\state\\labs\\lab-1',
       configFile: 'C:\\state\\labs\\lab-1\\config',
@@ -76,7 +84,7 @@ describe('buildOverlay', () => {
       config: {
         host: 'lab',
         cwd: '/home/student/work',
-        independentTools: ['run_scan', 'submit_flag'],
+        independentTools: ['run_scan', 'submit_flag', 'read_spill'],
       },
     });
     expect(byId('lurad-bridge')?.config).toEqual({ out: 3, in: 4 });
@@ -149,7 +157,11 @@ describe('buildOverlay', () => {
     // lurad-tools injects luradBridge, which lurad-bridge provides, so it comes after the bridge.
     expect(ids.indexOf('lurad-bridge')).toBeLessThan(ids.indexOf('lurad-tools'));
     // lurad-lab's guard admits the independent tools only because they are listed.
-    expect(byId('lurad-lab')?.config?.independentTools).toEqual(['run_scan', 'submit_flag']);
+    expect(byId('lurad-lab')?.config?.independentTools).toEqual([
+      'run_scan',
+      'submit_flag',
+      'read_spill',
+    ]);
   });
 
   it('gives the baseline no toolset and no independent-tool allowance', () => {
@@ -191,5 +203,52 @@ describe('buildOverlay', () => {
     expect(
       make('dsh-baseline').some((entry) => 'id' in entry && entry.id === 'system-prompt'),
     ).toBe(false);
+  });
+});
+
+describe('compactionConfig', () => {
+  it('starts compaction near 80% of each working window and keeps ~16% verbatim', () => {
+    // thresholdRatio is a fraction of the model window, so window × ratio = 0.8 × working window.
+    expect(compactionConfig(262_144)).toEqual({ thresholdRatio: 0.2, retainTokens: 41_943 });
+    expect(compactionConfig(524_288)).toEqual({ thresholdRatio: 0.4, retainTokens: 83_886 });
+    expect(compactionConfig(786_432)).toEqual({ thresholdRatio: 0.6, retainTokens: 125_829 });
+  });
+
+  it('puts the trigger at 80% of the chosen window against the model capacity', () => {
+    for (const window of CONTEXT_WINDOWS) {
+      const { thresholdRatio } = compactionConfig(window);
+      expect(Math.round(thresholdRatio * MODEL_CONTEXT_WINDOW)).toBe(Math.round(0.8 * window));
+    }
+  });
+});
+
+describe('buildOverlay compression slider', () => {
+  it('inserts the tool-result pruner and patches compaction-basic for the chosen window', () => {
+    const overlay512 = make('lurad');
+    const inserts512 = overlay512.flatMap((entry) => ('insert' in entry ? entry.insert : []));
+    expect(inserts512.find((entry) => entry.id === 'compaction-tool-result-pruner')).toEqual({
+      id: 'compaction-tool-result-pruner',
+      name: '@deepseek-ai/dsh-compaction-tool-result-pruner',
+    });
+    expect(
+      overlay512.find((entry) => 'id' in entry && entry.id === 'compaction-basic'),
+    ).toEqual({ id: 'compaction-basic', config: { thresholdRatio: 0.4, retainTokens: 83_886 } });
+  });
+
+  it('uses the given working window in the compaction patch', () => {
+    const overlay256 = make('lurad', undefined, undefined, 262_144);
+    expect(
+      overlay256.find((entry) => 'id' in entry && entry.id === 'compaction-basic'),
+    ).toEqual({ id: 'compaction-basic', config: { thresholdRatio: 0.2, retainTokens: 41_943 } });
+  });
+
+  it('leaves the baseline stock dsh compaction (no pruner, no patch)', () => {
+    const baseline = make('dsh-baseline');
+    expect(
+      baseline.some(
+        (entry) => 'insert' in entry && entry.insert.some((i) => i.id === 'compaction-tool-result-pruner'),
+      ),
+    ).toBe(false);
+    expect(baseline.some((entry) => 'id' in entry && entry.id === 'compaction-basic')).toBe(false);
   });
 });

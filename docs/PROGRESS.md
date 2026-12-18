@@ -25,7 +25,8 @@ baseline (decision 0008). Phase 2's gate passed on 2026-12-17 (below); Phase 1's
 | Lurad prompts and context order (`@lurad/prompts`, `lurad-prompt`)             | Done; Lurad persona + named sections replace dsh's default, verified end to end                                   |
 | Scope as course policy (`lurad-scope`; scope on `LabSummary`)                  | Done: [decision 0010](decisions/0010-scope-as-course-policy-context.md); verified in `host-scope.docker.test.ts`  |
 | Toolset over the bridge (`run_scan` scope-gated, `submit_flag`; `lurad-tools`) | Done: [decision 0011](decisions/0011-lurad-toolset-over-the-bridge.md); verified in `host-tools.docker.test.ts`   |
-| Agent features: compression slider, Learn mode                                 | Next (measured against the baseline)                                                                              |
+| Compression slider: working window, compaction and `read_spill`                | Done: [decision 0012](decisions/0012-compression-slider-and-spill.md); unit + gallery snapshot; `read_spill` registers in `host-tools.docker.test.ts` |
+| Agent features: Learn mode                                                      | Next (measured against the baseline)                                                                              |
 | Gate run (needs Moe's spend OK: ~$5 per full run)                              | After the features                                                                                                |
 
 ### Phase 2 status (passed 2026-12-17)
@@ -107,12 +108,14 @@ public windows were tried; GitHub refuses pushes for about 20 s after any visibi
 
 ## Next
 
-Phase 3, remaining: the agent features still to build, measured against the baseline — the
-compression slider and Learn mode — then the gate run (Lurad vs plain dsh on the 20 tasks, three
-runs each). Done so far: the dsh baseline arm, context order and Lurad prompts, LURAD.md/AGENTS.md
-loading (decision 0009), the scope check as course-policy context (decision 0010), and the toolset
-over the bridge — `run_scan` (scope-gated by the Host) and `submit_flag` — with the Host as the
-authoritative scope gate (decision 0011). The gate run spends real money on the model (~$5 per full
+Phase 3, remaining: Learn mode (the last agent feature), measured against the baseline, then the
+gate run (Lurad vs plain dsh on the 20 tasks, three runs each). Done so far: the dsh baseline arm,
+context order and Lurad prompts, LURAD.md/AGENTS.md loading (decision 0009), the scope check as
+course-policy context (decision 0010), the toolset over the bridge — `run_scan` (scope-gated by the
+Host) and `submit_flag` — with the Host as the authoritative scope gate (decision 0011), and the
+compression slider — the working window (256K/512K/768K with a teacher ceiling), working-window
+compaction (compaction-basic patched, the tool-result pruner inserted) and lossless `read_spill`
+recovery over the bridge (decision 0012). The gate run spends real money on the model (~$5 per full
 run), so it waits for Moe's go-ahead.
 
 Phase 1 (harness trial and vendoring), done:

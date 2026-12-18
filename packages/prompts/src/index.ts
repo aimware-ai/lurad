@@ -28,7 +28,7 @@ export interface LuradPrompt {
 }
 
 /** Bump on any text change: within a version the prompt is byte-stable for the provider cache. */
-export const PROMPT_VERSION = '2026-12-18.1';
+export const PROMPT_VERSION = '2026-12-18.2';
 
 const IDENTITY = [
   'You are Lurad, an AI security-engineering assistant built by Aimware Labs.',
@@ -71,9 +71,11 @@ const METHOD = [
 const CONTEXT = [
   '# Long sessions',
   '',
-  'The harness keeps long sessions sharp by moving older tool output and conversation out of view',
-  'losslessly: nothing is thrown away, and you can bring any of it back with read_spill(id). Work',
-  'at a steady pace and do not rush to finish early for fear of running out of room.',
+  'The harness keeps long sessions sharp: as the session fills its working window it shortens older',
+  'tool output and summarises older conversation, while the newest part stays word for word. This is',
+  'lossless — nothing is thrown away. If a tool output you need has been shortened or dropped, call',
+  'read_spill with the id of that tool call to bring it back in full. Work at a steady pace and do',
+  'not rush to finish early for fear of running out of room.',
 ].join('\n');
 
 const BASE_SECTIONS: readonly PromptSection[] = [

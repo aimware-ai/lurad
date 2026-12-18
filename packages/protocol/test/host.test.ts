@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ClientMessageError,
+  CONTEXT_WINDOWS,
   HOST_LIMITS,
+  isContextWindow,
   parseClientMessage,
   parseHostMessage,
 } from '../src/host.js';
@@ -16,6 +18,7 @@ describe('parseClientMessage', () => {
     { type: 'lab.delete', requestId: 'r_3' },
     { type: 'chat.send', requestId: 'r4', text: 'scan the target' },
     { type: 'chat.stop', requestId: 'r5' },
+    { type: 'settings.update', requestId: 'r5b', contextWindow: 524_288 },
     { type: 'terminal.open', requestId: 'r6', cols: 80, rows: 24 },
     { type: 'terminal.input', terminalId: 't1', data: 'ls\r' },
     { type: 'terminal.resize', terminalId: 't12', cols: 120, rows: 40 },
@@ -44,6 +47,16 @@ describe('parseClientMessage', () => {
     [
       'a bad exercise id',
       JSON.stringify({ type: 'lab.start', requestId: 'r', exercise: '../etc' }),
+      'r',
+    ],
+    [
+      'a window that is not a stop',
+      JSON.stringify({ type: 'settings.update', requestId: 'r', contextWindow: 100_000 }),
+      'r',
+    ],
+    [
+      'a window of the wrong type',
+      JSON.stringify({ type: 'settings.update', requestId: 'r', contextWindow: '512K' }),
       'r',
     ],
     [
@@ -81,6 +94,15 @@ describe('parseClientMessage', () => {
     expect(() => parse({ type: 'lab.start', requestId: 'r', exercise: 'SECRET-VALUE' })).toThrow(
       /^"exercise" is missing or malformed$/,
     );
+  });
+});
+
+describe('isContextWindow', () => {
+  it('accepts only the fixed stops', () => {
+    for (const window of CONTEXT_WINDOWS) expect(isContextWindow(window)).toBe(true);
+    expect(isContextWindow(100_000)).toBe(false);
+    expect(isContextWindow('524288')).toBe(false);
+    expect(isContextWindow(undefined)).toBe(false);
   });
 });
 

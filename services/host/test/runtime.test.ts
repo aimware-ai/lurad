@@ -12,7 +12,7 @@ import { FakeAgents, FakeLabs, FakeTerminals, labSummary } from './fakes.js';
 
 const log = createLogger('test', { level: 'error', write: () => undefined });
 
-function setup() {
+function setup(contextWindowCeiling: 262_144 | 524_288 | 786_432 = 786_432) {
   const stateDir = mkdtempSync(join(tmpdir(), 'lurad-runtime-'));
   const labs = new FakeLabs();
   const agents = new FakeAgents();
@@ -24,6 +24,8 @@ function setup() {
       agentProfile: 'lurad',
       model: 'deepseek-flash',
       effort: 'high',
+      contextWindow: Math.min(524_288, contextWindowCeiling) as 262_144 | 524_288,
+      contextWindowCeiling,
       ssh: 'ssh',
       sshKeygen: 'ssh-keygen',
     },
@@ -61,7 +63,13 @@ describe('HostRuntime labs', () => {
     const { runtime, labs, agents, messages, stateDir } = setup();
     expect(runtime.state).toEqual({
       lab: { phase: 'none' },
-      agent: { phase: 'offline', model: 'deepseek-flash', effort: 'high' },
+      agent: {
+        phase: 'offline',
+        model: 'deepseek-flash',
+        effort: 'high',
+        contextWindow: 524_288,
+        contextWindowCeiling: 786_432,
+      },
     });
     const lab = await runtime.startLab('hello-lab');
     expect(labs.calls).toEqual(['labs', 'create:hello-lab', `access:${lab.id}`]);
@@ -79,6 +87,10 @@ describe('HostRuntime labs', () => {
     expect(overlay).toContain('"/plugins/bridge.js"');
     // Lurad's toolset is always inserted for the lurad profile.
     expect(overlay).toContain('"/plugins/tools.js"');
+    // The compression slider: the pruner is inserted and compaction-basic is patched (default 512K).
+    expect(overlay).toContain('"compaction-tool-result-pruner"');
+    expect(overlay).toContain('"compaction-basic"');
+    expect(overlay).toContain('"retainTokens": 83886');
     // hello-lab's fake summary carries no scope, so no scope section is injected.
     expect(overlay).not.toContain('"lurad-scope"');
 
@@ -104,6 +116,24 @@ describe('HostRuntime labs', () => {
     const overlay = readFileSync(join(stateDir, 'labs', lab.id, 'overlay.json'), 'utf8');
     expect(overlay).toContain('"lurad-scope"');
     expect(overlay).toContain('web: ports 8080, 9000');
+  });
+
+  it('applies a changed working window to the next agent start', async () => {
+    const { runtime, messages, stateDir } = setup();
+    expect(runtime.updateContextWindow(262_144)).toBe(262_144);
+    const windows = messages.flatMap((m) =>
+      m.type === 'state' ? [m.state.agent.contextWindow] : [],
+    );
+    expect(windows.at(-1)).toBe(262_144);
+    const lab = await runtime.startLab('hello-lab');
+    const overlay = readFileSync(join(stateDir, 'labs', lab.id, 'overlay.json'), 'utf8');
+    expect(overlay).toContain('"retainTokens": 41943');
+  });
+
+  it('clamps a working window above the course ceiling', () => {
+    const { runtime } = setup(524_288);
+    expect(runtime.updateContextWindow(786_432)).toBe(524_288);
+    expect(runtime.state.agent.contextWindow).toBe(524_288);
   });
 
   it('reuses a running lab of the same exercise', async () => {
@@ -154,7 +184,13 @@ describe('HostRuntime labs', () => {
     agents.fail = undefined;
     await runtime.startLab('hello-lab');
     expect(runtime.state.lab.phase).toBe('ready');
-    expect(runtime.state.agent).toEqual({ phase: 'idle', model: 'deepseek-flash', effort: 'high' });
+    expect(runtime.state.agent).toEqual({
+      phase: 'idle',
+      model: 'deepseek-flash',
+      effort: 'high',
+      contextWindow: 524_288,
+      contextWindowCeiling: 786_432,
+    });
     expect(labs.calls.filter((call) => call.startsWith('create'))).toHaveLength(1);
   });
 

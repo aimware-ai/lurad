@@ -15,6 +15,7 @@ import {
   AgentSignal,
   Button,
   Composer,
+  ContextSlider,
   Message,
   Notice,
   Panel,
@@ -127,6 +128,19 @@ function Gallery() {
           <StatusBadge tone="good">Ready</StatusBadge>
           <StatusBadge tone="warn">Degraded</StatusBadge>
           <StatusBadge tone="bad">Failed</StatusBadge>
+        </div>
+      </Frame>
+
+      <Frame name="context-slider" width={320}>
+        <div className={styles.column}>
+          {/* Full range: all three stops open. */}
+          <ContextSlider value={524_288} ceiling={786_432} onChange={() => undefined} />
+          {/* Instructor caps the lab at 512K: 768K is locked. */}
+          <ContextSlider value={524_288} ceiling={524_288} onChange={() => undefined} />
+          {/* Capped at the smallest window: the slider is inert. */}
+          <ContextSlider value={262_144} ceiling={262_144} onChange={() => undefined} />
+          {/* The window is unset while the Host is away. */}
+          <ContextSlider value={786_432} ceiling={786_432} onChange={() => undefined} disabled />
         </div>
       </Frame>
 

@@ -5,6 +5,9 @@
  * - `LURAD_ENV_FILE` (default `<repo>/.env`): where `DEEPSEEK_API_KEY` is read from when it is
  *   not already set in the environment.
  * - `LURAD_MODEL` (default `deepseek-flash`) and `LURAD_EFFORT` (`off`, `low`, `high` default, `max`).
+ * - `LURAD_CONTEXT_WINDOW` (student's working window, default 524288) and
+ *   `LURAD_CONTEXT_WINDOW_CEILING` (course ceiling, default 786432): token counts, each one of the
+ *   256K/512K/768K stops; the choice is clamped to the ceiling (decision 0012).
  * - `LURAD_HOST_PORT` (default 0, any free port).
  * - `LURAD_DSH_DIR` (default `<repo>/vendor/dsh`), `LURAD_LABS_DIR` (default `<repo>/labs`).
  * - `LURAD_DOCKER` (default `docker`), `LURAD_SSH` and `LURAD_SSH_KEYGEN` (default: Windows'
@@ -19,8 +22,14 @@ import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { EFFORTS } from '@lurad/protocol';
-import type { Effort } from '@lurad/protocol';
+import {
+  CONTEXT_WINDOWS,
+  DEFAULT_CONTEXT_WINDOW,
+  EFFORTS,
+  isContextWindow,
+  MAX_CONTEXT_WINDOW,
+} from '@lurad/protocol';
+import type { ContextWindow, Effort } from '@lurad/protocol';
 
 import { readEnvFile } from './env.js';
 
@@ -41,6 +50,10 @@ export interface HostConfig {
   readonly labsDir: string;
   readonly model: string;
   readonly effort: Effort;
+  /** The student's chosen working window (clamped to the ceiling); compression starts near 80%. */
+  readonly contextWindow: ContextWindow;
+  /** The course profile's ceiling the slider may not exceed (decision 0012). */
+  readonly contextWindowCeiling: ContextWindow;
   readonly port: number;
   readonly docker: string;
   readonly ssh: string;
@@ -54,6 +67,19 @@ export const REPO_ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.u
 
 function absolute(value: string, name: string): string {
   if (!isAbsolute(value)) throw new Error(`${name} must be an absolute path`);
+  return value;
+}
+
+/** Read a working-window env var (token count) as a {@link ContextWindow}, or use `fallback`. */
+function windowEnv(
+  raw: string | undefined,
+  fallback: ContextWindow,
+  name: string,
+  stops: string,
+): ContextWindow {
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number(raw);
+  if (!isContextWindow(value)) throw new Error(`${name} must be one of ${stops}`);
   return value;
 }
 
@@ -87,6 +113,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): HostConfig {
     throw new Error('LURAD_HOST_PORT must be 0 to 65535');
   }
 
+  const stops = CONTEXT_WINDOWS.join(', ');
+  const contextWindowCeiling = windowEnv(
+    env.LURAD_CONTEXT_WINDOW_CEILING,
+    MAX_CONTEXT_WINDOW,
+    'LURAD_CONTEXT_WINDOW_CEILING',
+    stops,
+  );
+  // The student's choice is clamped to the course ceiling, so a lower ceiling always wins.
+  const chosenWindow = windowEnv(
+    env.LURAD_CONTEXT_WINDOW,
+    DEFAULT_CONTEXT_WINDOW,
+    'LURAD_CONTEXT_WINDOW',
+    stops,
+  );
+  const contextWindow = chosenWindow <= contextWindowCeiling ? chosenWindow : contextWindowCeiling;
+
   const fromFile =
     env.DEEPSEEK_API_KEY !== undefined && env.DEEPSEEK_API_KEY !== '' ? {} : readEnvFile(envFile);
   const upstreamApiKey = env.DEEPSEEK_API_KEY ?? fromFile.DEEPSEEK_API_KEY ?? '';
@@ -115,6 +157,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): HostConfig {
     model:
       env.LURAD_MODEL !== undefined && env.LURAD_MODEL !== '' ? env.LURAD_MODEL : 'deepseek-flash',
     effort: effort as Effort,
+    contextWindow,
+    contextWindowCeiling,
     port,
     docker: env.LURAD_DOCKER !== undefined && env.LURAD_DOCKER !== '' ? env.LURAD_DOCKER : 'docker',
     ssh:

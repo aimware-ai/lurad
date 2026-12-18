@@ -89,7 +89,7 @@ describe('parseInMessage', () => {
     '{"type":"cancel"}',
     '{"type":"cancel","sessionId":""}',
     '{"type":"exec","sessionId":"x"}',
-    `{"type":"cancel","sessionId":"${'x'.repeat(5000)}"}`,
+    `{"type":"cancel","sessionId":"${'x'.repeat(1_048_600)}"}`,
     '{"type":"tool.result","id":"","result":{"ok":true}}',
     '{"type":"tool.result","id":"r","result":{"ok":false}}',
     '{"type":"tool.result","id":"r","result":{}}',

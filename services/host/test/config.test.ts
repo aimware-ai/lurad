@@ -22,6 +22,8 @@ describe('loadConfig', () => {
       labsDir: join(REPO_ROOT, 'labs'),
       model: 'deepseek-flash',
       effort: 'high',
+      contextWindow: 524_288,
+      contextWindowCeiling: 786_432,
       port: 0,
       docker: 'docker',
       upstreamApiKey: 'k',
@@ -64,12 +66,29 @@ describe('loadConfig', () => {
     });
   });
 
+  it('takes a working window and ceiling, and clamps the choice to the ceiling', () => {
+    expect(
+      loadConfig({ DEEPSEEK_API_KEY: 'k', LURAD_ENV_FILE: missingEnv, LURAD_CONTEXT_WINDOW: '262144' })
+        .contextWindow,
+    ).toBe(262_144);
+    const clamped = loadConfig({
+      DEEPSEEK_API_KEY: 'k',
+      LURAD_ENV_FILE: missingEnv,
+      LURAD_CONTEXT_WINDOW: '786432',
+      LURAD_CONTEXT_WINDOW_CEILING: '524288',
+    });
+    expect(clamped.contextWindowCeiling).toBe(524_288);
+    expect(clamped.contextWindow).toBe(524_288);
+  });
+
   it.each([
     [{ LURAD_ENV_FILE: missingEnv }, /DEEPSEEK_API_KEY/],
     [{ DEEPSEEK_API_KEY: 'k', LURAD_EFFORT: 'turbo' }, /LURAD_EFFORT/],
     [{ DEEPSEEK_API_KEY: 'k', LURAD_HOST_PORT: '70000' }, /LURAD_HOST_PORT/],
     [{ DEEPSEEK_API_KEY: 'k', LURAD_HOME: 'relative/home' }, /LURAD_HOME/],
     [{ DEEPSEEK_API_KEY: 'k', LURAD_AGENT_PROFILE: 'elite' }, /LURAD_AGENT_PROFILE/],
+    [{ DEEPSEEK_API_KEY: 'k', LURAD_CONTEXT_WINDOW: '100000' }, /LURAD_CONTEXT_WINDOW/],
+    [{ DEEPSEEK_API_KEY: 'k', LURAD_CONTEXT_WINDOW_CEILING: '999' }, /LURAD_CONTEXT_WINDOW_CEILING/],
   ])('rejects %j', (env, message) => {
     expect(() => loadConfig(env)).toThrow(message);
   });

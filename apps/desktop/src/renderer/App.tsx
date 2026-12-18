@@ -9,6 +9,7 @@ import {
   AgentSignal,
   Button,
   Composer,
+  ContextSlider,
   Message,
   Notice,
   Panel,
@@ -21,7 +22,7 @@ import {
 } from '@lurad/ui';
 import type { AgentSignalState, StatusTone, TerminalHandle } from '@lurad/ui';
 import { HOST_LIMITS } from '@lurad/protocol';
-import type { ExerciseSummary, HostMessage, HostState } from '@lurad/protocol';
+import type { ContextWindow, ExerciseSummary, HostMessage, HostState } from '@lurad/protocol';
 
 import wordmark from '../../assets/brand/lurad-wordmark.svg';
 import styles from './App.module.css';
@@ -246,9 +247,15 @@ export function App() {
       }
     });
   };
+  const setWindow = (contextWindow: ContextWindow) => {
+    client.request({ type: 'settings.update', contextWindow }).catch((error: unknown) => {
+      report('The memory setting was not changed', error);
+    });
+  };
 
   const signal = agentSignal(view);
-  const agentPhase = view.host?.agent.phase;
+  const agent = view.host?.agent;
+  const agentPhase = agent?.phase;
   const working = agentPhase === 'running';
   const disabledReason = !connected
     ? 'The window is not connected to the Host.'
@@ -272,6 +279,16 @@ export function App() {
         <div className={styles.signal}>
           <AgentSignal state={signal.state} label={signal.label} />
         </div>
+        {agent !== undefined && (
+          <div className={styles.settings}>
+            <ContextSlider
+              value={agent.contextWindow}
+              ceiling={agent.contextWindowCeiling}
+              onChange={setWindow}
+              disabled={!connected}
+            />
+          </div>
+        )}
         <div className={styles.actions}>
           {labPhase === 'none' || labPhase === 'failed' ? (
             <Button

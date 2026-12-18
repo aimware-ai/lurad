@@ -15,6 +15,22 @@ export const HOST_SOCKET_PATH = '/v1';
 export const EFFORTS = ['off', 'low', 'high', 'max'] as const;
 export type Effort = (typeof EFFORTS)[number];
 
+/**
+ * The working-window stops in tokens: 256K, 512K (default) and 768K. The student's slider picks one
+ * up to the course ceiling; the harness starts compressing near 80% of the chosen window (decision
+ * 0012). The stops rise in steps of 256K, as the blueprint fixes them.
+ */
+export const CONTEXT_WINDOWS = [262_144, 524_288, 786_432] as const;
+export type ContextWindow = (typeof CONTEXT_WINDOWS)[number];
+export const DEFAULT_CONTEXT_WINDOW: ContextWindow = 524_288;
+/** The largest stop; the default course ceiling when none is set. */
+export const MAX_CONTEXT_WINDOW: ContextWindow = 786_432;
+
+/** Whether `value` is one of the fixed working-window stops. */
+export function isContextWindow(value: unknown): value is ContextWindow {
+  return (CONTEXT_WINDOWS as readonly unknown[]).includes(value);
+}
+
 /** Caps the Host enforces on what a client sends. */
 export const HOST_LIMITS = {
   /** One chat message, in UTF-16 code units. */
@@ -40,6 +56,7 @@ export type ClientRequest =
   | { type: 'lab.delete'; requestId: string }
   | { type: 'chat.send'; requestId: string; text: string }
   | { type: 'chat.stop'; requestId: string }
+  | { type: 'settings.update'; requestId: string; contextWindow: ContextWindow }
   | { type: 'terminal.open'; requestId: string; cols: number; rows: number };
 
 /** Fire-and-forget messages: no reply. */
@@ -67,6 +84,10 @@ export interface HostState {
     readonly phase: AgentPhase;
     readonly model: string;
     readonly effort: Effort;
+    /** The student's chosen working window; compression starts near 80% of it (decision 0012). */
+    readonly contextWindow: ContextWindow;
+    /** The course ceiling the slider may not exceed. */
+    readonly contextWindowCeiling: ContextWindow;
     readonly error?: string;
   };
 }
@@ -281,6 +302,14 @@ export function parseClientMessage(raw: string): ClientMessage {
       const message = text(value, 'text', HOST_LIMITS.chatText, id);
       if (message.trim().length === 0) throw new ClientMessageError('"text" is empty', id);
       return { type, requestId: id, text: message };
+    }
+    case 'settings.update': {
+      const id = request(['contextWindow']);
+      const window = value.contextWindow;
+      if (!isContextWindow(window)) {
+        throw new ClientMessageError('"contextWindow" is not one of the allowed stops', id);
+      }
+      return { type, requestId: id, contextWindow: window };
     }
     case 'terminal.open': {
       const id = request(['cols', 'rows']);

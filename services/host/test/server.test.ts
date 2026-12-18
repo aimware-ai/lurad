@@ -34,6 +34,8 @@ async function setup() {
       agentProfile: 'lurad',
       model: 'deepseek-flash',
       effort: 'high',
+      contextWindow: 524_288,
+      contextWindowCeiling: 786_432,
       ssh: 'ssh',
       sshKeygen: 'ssh-keygen',
     },
@@ -170,7 +172,13 @@ describe('window socket requests', () => {
       version: 1,
       state: {
         lab: { phase: 'none' },
-        agent: { phase: 'offline', model: 'deepseek-flash', effort: 'high' },
+        agent: {
+          phase: 'offline',
+          model: 'deepseek-flash',
+          effort: 'high',
+          contextWindow: 524_288,
+          contextWindowCeiling: 786_432,
+        },
       },
     });
     expect(await client.request({ type: 'exercises.list' })).toMatchObject({
@@ -192,6 +200,18 @@ describe('window socket requests', () => {
       result: { stopped: true },
     });
     expect(await client.request({ type: 'lab.delete' })).toMatchObject({ ok: true });
+  });
+
+  it('updates the working window and reports it in state', async () => {
+    const { server } = await setup();
+    const client = await Client.connect(server);
+    expect(await client.request({ type: 'settings.update', contextWindow: 262_144 })).toMatchObject({
+      ok: true,
+      result: { contextWindow: 262_144 },
+    });
+    expect(
+      client.messages.some((m) => m.type === 'state' && m.state.agent.contextWindow === 262_144),
+    ).toBe(true);
   });
 
   it('reports failures with a code, and bad input without echoing it', async () => {

@@ -30,6 +30,7 @@
  * The file is JSON, which YAML reads as-is, so no value needs YAML quoting.
  */
 import { LURAD_TOOL_NAMES } from '@lurad/plugins/tools';
+import type { ContextWindow } from '@lurad/protocol';
 
 import type { AgentProfile } from './config.js';
 import type { LabSshFiles } from './ssh-files.js';
@@ -53,6 +54,12 @@ export interface OverlayOptions {
   readonly promptPlugin: string;
   readonly scopePlugin: string;
   readonly toolsPlugin: string;
+  /**
+   * The student's working window in tokens (one of the 256K/512K/768K stops), for the `lurad`
+   * profile. The overlay sets compaction to start near 80% of it (decision 0012). The baseline
+   * ignores it and keeps stock dsh compaction.
+   */
+  readonly contextWindow: ContextWindow;
   /**
    * The merged `AGENTS.md`/`LURAD.md` text the Host read from the lab, for the `lurad` profile.
    * Omitted when no instruction file is present; the baseline ignores it.
@@ -94,6 +101,35 @@ function baselineInstructions(): {
 
 /** The attack-box image's Node (labs/images/attack-box). */
 export const ATTACK_BOX_NODE = '/usr/local/bin/node';
+
+/**
+ * `deepseek-flash`'s declared context window in tokens, from dsh's own catalog
+ * (`DEFAULT_MODELS` in `llm-deepseek`). `compaction-basic`'s trigger is `window × thresholdRatio`,
+ * so to start compression near 80% of a working window we set the ratio against this capacity
+ * (decision 0012). Keep in step with the vendored dsh if its catalog changes.
+ */
+export const MODEL_CONTEXT_WINDOW = 1_048_576;
+
+/** dsh's tool-output trimmer (spec step 1); not in `sdk-minimal`, so Lurad inserts it. */
+const TOOL_RESULT_PRUNER = '@deepseek-ai/dsh-compaction-tool-result-pruner';
+
+/**
+ * The compaction patch for a working window: start trimming/summarising near 80% of it, and keep the
+ * newest ~16% of it verbatim. The ratio is against the model's real capacity (see
+ * {@link MODEL_CONTEXT_WINDOW}); `retainTokens` is absolute, which suppresses `compaction-basic`'s
+ * `retainRatio` default so the two never conflict (decision 0012).
+ */
+export function compactionConfig(contextWindow: ContextWindow): {
+  readonly thresholdRatio: number;
+  readonly retainTokens: number;
+} {
+  return {
+    // Round to 6 places so the ratio is a clean, stable number (0.2 / 0.4 / 0.6) rather than a
+    // float with trailing error, keeping the overlay byte-identical across runs.
+    thresholdRatio: Math.round((0.8 * contextWindow * 1e6) / MODEL_CONTEXT_WINDOW) / 1e6,
+    retainTokens: Math.round(0.16 * contextWindow),
+  };
+}
 
 /** Forward slashes: dsh and OpenSSH accept them on Windows too, and they need no escaping. */
 const slash = (path: string) => path.replaceAll('\\', '/');
@@ -200,6 +236,12 @@ export function buildOverlay(options: OverlayOptions): OverlayEntry[] {
     inserts.push({ id: 'lurad-tools', name: slash(options.toolsPlugin) });
   }
 
+  // Lurad's compression slider: insert dsh's tool-output trimmer (spec step 1; sdk-minimal omits it)
+  // so it runs before compaction-basic summarises (step 2). The baseline keeps stock dsh compaction.
+  if (options.profile === 'lurad') {
+    inserts.push({ id: 'compaction-tool-result-pruner', name: TOOL_RESULT_PRUNER });
+  }
+
   const entries: OverlayEntry[] = [
     { id: 'persistent-bash', disabled: true },
     { id: 'persistent-pwsh', disabled: true },
@@ -211,6 +253,11 @@ export function buildOverlay(options: OverlayOptions): OverlayEntry[] {
   // it ("You are a helpful software engineer assistant.").
   if (options.profile === 'lurad' && options.promptSections !== undefined) {
     entries.push({ id: 'system-prompt', config: { personaPrefix: '' } });
+  }
+  // Start compaction near 80% of the chosen working window (decision 0012). compaction-basic takes no
+  // config in sdk-minimal, so this partial patch only adds the two fields; the rest keep dsh defaults.
+  if (options.profile === 'lurad') {
+    entries.push({ id: 'compaction-basic', config: compactionConfig(options.contextWindow) });
   }
   entries.push({ insert: inserts });
   return entries;

@@ -141,7 +141,7 @@ afterAll(async () => {
 });
 
 describe('Lurad toolset over the bridge', () => {
-  it('offers run_scan and submit_flag to the model', async () => {
+  it('offers run_scan, submit_flag and read_spill to the model', async () => {
     await request({ type: 'chat.send', text: 'Hello, are you ready?' });
     await waitUntil(
       'a model request',
@@ -152,8 +152,11 @@ describe('Lurad toolset over the bridge', () => {
       (r) => r.path === '/anthropic/v1/messages',
     );
     const tools = JSON.stringify((first?.body as { tools?: unknown } | undefined)?.tools ?? []);
+    // All three register against the real harness in the lurad profile; a malformed definition
+    // would stop the plugin activating and the Host would not have started.
     expect(tools).toContain('run_scan');
     expect(tools).toContain('submit_flag');
+    expect(tools).toContain('read_spill');
   });
 
   it('runs an in-scope run_scan in the lab and returns the open port', async () => {

@@ -70,8 +70,10 @@ export const inject = ['tools', 'luradBridge'];
 export const RUN_SCAN = 'run_scan';
 /** The flag-submission tool. */
 export const SUBMIT_FLAG = 'submit_flag';
+/** Recover a tool output the harness shortened or dropped during compression (decision 0012). */
+export const READ_SPILL = 'read_spill';
 /** Every tool this plugin registers; `lurad-lab` lists these as `independentTools`. */
-export const LURAD_TOOL_NAMES = [RUN_SCAN, SUBMIT_FLAG] as const;
+export const LURAD_TOOL_NAMES = [RUN_SCAN, SUBMIT_FLAG, READ_SPILL] as const;
 
 /** A tool-argument fault the model can correct; thrown from `execute` before any request. */
 export class ToolInputError extends Error {
@@ -221,7 +223,72 @@ function submitFlagTool(bridge: LuradBridge): ToolDefinition {
   };
 }
 
+/** Read a field from the Host's `read_spill` value for rendering. */
+function spillField(value: unknown, key: 'text' | 'sha256'): string;
+function spillField(value: unknown, key: 'bytes'): number;
+function spillField(value: unknown, key: 'truncated'): boolean;
+function spillField(value: unknown, key: string): string | number | boolean {
+  const record =
+    typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  const field = record[key];
+  if (key === 'bytes') return typeof field === 'number' ? field : 0;
+  if (key === 'truncated') return field === true;
+  return typeof field === 'string' ? field : '';
+}
+
+/** Build `read_spill`, which asks the Host to return a shortened or dropped tool output in full. */
+function readSpillTool(bridge: LuradBridge): ToolDefinition {
+  return {
+    name: READ_SPILL,
+    description:
+      'Bring back a tool output that the harness shortened or dropped to keep the session within ' +
+      'its working window. Pass the id of the tool call whose output you want in full. Returns the ' +
+      'recovered text; very large outputs come back capped, and the complete copy stays in the ' +
+      'session record.',
+    parameters: {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'string',
+          description: 'The id of the tool call whose output was shortened or dropped.',
+        },
+      },
+      required: ['id'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          text: { type: 'string' },
+          bytes: { type: 'integer' },
+          sha256: { type: 'string' },
+          truncated: { type: 'boolean' },
+        },
+        required: ['text', 'bytes', 'sha256', 'truncated'],
+      },
+      render(_args, value) {
+        const text = spillField(value, 'text');
+        const bytes = spillField(value, 'bytes');
+        const note = spillField(value, 'truncated')
+          ? `\n[recovered output capped; full size ${String(bytes)} bytes]`
+          : '';
+        return [{ type: 'text', text: `${text}${note}` }];
+      },
+    },
+    host: 'independent',
+    async execute(args, exec) {
+      const record = asRecord(args);
+      const id = record.id;
+      if (typeof id !== 'string' || id.length === 0) {
+        throw new ToolInputError('"id" must be the id of a tool call');
+      }
+      return unwrap(await bridge.request(READ_SPILL, { id }, exec.signal));
+    },
+  };
+}
+
 export function apply(ctx: ToolsPluginContext): void {
   ctx.tools.register(runScanTool(ctx.luradBridge));
   ctx.tools.register(submitFlagTool(ctx.luradBridge));
+  ctx.tools.register(readSpillTool(ctx.luradBridge));
 }

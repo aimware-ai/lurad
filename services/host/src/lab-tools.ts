@@ -17,10 +17,11 @@ import { spawn } from 'node:child_process';
 
 import type { Logger } from '@lurad/log';
 import type { ToolBridgeResult } from '@lurad/plugins/bridge';
-import { RUN_SCAN, SUBMIT_FLAG } from '@lurad/plugins/tools';
+import { READ_SPILL, RUN_SCAN, SUBMIT_FLAG } from '@lurad/plugins/tools';
 import type { ScopeEntry } from '@lurad/protocol';
 
 import { childEnv } from './env.js';
+import type { SpillStore } from './spill.js';
 import { LAB_HOST_ALIAS } from './ssh-files.js';
 
 /** A target name that is safe to place unquoted in the remote nmap command. */
@@ -34,6 +35,8 @@ export interface LabToolsOptions {
   /** The lab's OpenSSH config file; its `lab` host alias is the only one used. */
   readonly configFile: string;
   readonly log: Logger;
+  /** The spill store `read_spill` recovers from (decision 0012). Absent for the baseline profile. */
+  readonly spill?: SpillStore;
   /** Timeout for a scan, in milliseconds; defaults to 60s. */
   readonly timeoutMs?: number;
   /**
@@ -228,6 +231,23 @@ function submitFlag(options: LabToolsOptions, input: unknown): ToolBridgeResult 
   return { ok: true, value: { recorded: true } };
 }
 
+/** Return a tool output the harness shortened or dropped, by its tool call id (decision 0012). */
+function readSpill(options: LabToolsOptions, input: unknown): ToolBridgeResult {
+  const id =
+    typeof input === 'object' && input !== null
+      ? (input as Record<string, unknown>).id
+      : undefined;
+  if (typeof id !== 'string' || id === '') {
+    return { ok: false, reason: 'read_spill needs the "id" of a tool call' };
+  }
+  const result = options.spill?.read(id);
+  if (result === undefined) {
+    return { ok: false, reason: `no recoverable output for tool call "${id}"` };
+  }
+  options.log.info('read_spill', { id, bytes: result.bytes, truncated: result.truncated });
+  return { ok: true, value: result };
+}
+
 /**
  * Answer one `tool.request` from `lurad-tools`. Always resolves (never throws), so the bridge can
  * always write a `tool.result`: a refusal is `{ ok: false }`, a success carries the tool's value.
@@ -242,6 +262,8 @@ export async function handleToolRequest(
       return runScan(options, input);
     case SUBMIT_FLAG:
       return submitFlag(options, input);
+    case READ_SPILL:
+      return readSpill(options, input);
     default:
       options.log.warn('ignored a tool request for an unknown tool', { tool });
       return { ok: false, reason: `unknown lab tool "${tool}"` };

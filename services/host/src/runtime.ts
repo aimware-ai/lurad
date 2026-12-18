@@ -14,6 +14,7 @@ import type { Logger } from '@lurad/log';
 import { luradPrompt } from '@lurad/prompts';
 import type {
   AgentEvent,
+  ContextWindow,
   ExerciseSummary,
   HostErrorCode,
   HostMessage,
@@ -22,7 +23,7 @@ import type {
   LabSummary,
 } from '@lurad/protocol';
 
-import { fromSessionEvent, StreamTranslator } from './agent-events.js';
+import { fromSessionEvent, StreamTranslator, toolResultForSpill } from './agent-events.js';
 import type { HostConfig } from './config.js';
 import { DshProcess } from './dsh.js';
 import type { DshStartOptions } from './dsh.js';
@@ -32,6 +33,7 @@ import { readLabInstructions } from './instructions.js';
 import { handleToolRequest } from './lab-tools.js';
 import { buildOverlay } from './overlay.js';
 import { renderScope } from './scope.js';
+import { SpillStore } from './spill.js';
 import { removeLabSshFiles, writeLabSshFiles } from './ssh-files.js';
 import type { LabSshFiles } from './ssh-files.js';
 import { LabTerminal } from './terminal.js';
@@ -67,7 +69,15 @@ export interface TerminalHandle {
 export interface HostRuntimeOptions {
   readonly config: Pick<
     HostConfig,
-    'stateDir' | 'dshDir' | 'model' | 'effort' | 'ssh' | 'sshKeygen' | 'agentProfile'
+    | 'stateDir'
+    | 'dshDir'
+    | 'model'
+    | 'effort'
+    | 'contextWindow'
+    | 'contextWindowCeiling'
+    | 'ssh'
+    | 'sshKeygen'
+    | 'agentProfile'
   >;
   readonly labs: LabControllerClient;
   readonly gateway: { readonly baseUrl: string; readonly token: string };
@@ -112,10 +122,14 @@ export class HostRuntime {
   readonly #listeners = new Set<(message: HostMessage) => void>();
   readonly #terminals = new Map<string, { owner: string; handle: TerminalHandle }>();
   readonly #stream = new StreamTranslator();
+  /** Large tool outputs, kept for `read_spill` recovery; cleared with each new conversation. */
+  readonly #spill = new SpillStore();
   #state: HostState;
   #lab: ActiveLab | undefined;
   #agent: AgentProcess | undefined;
   #sessionId: string | undefined;
+  /** The student's chosen working window, applied when the agent next starts (decision 0012). */
+  #contextWindow: ContextWindow;
   /** The lab change in progress, if any; `close()` waits for it. */
   #queue: Promise<unknown> = Promise.resolve();
   #changing = false;
@@ -125,9 +139,16 @@ export class HostRuntime {
   constructor(options: HostRuntimeOptions) {
     this.#options = options;
     this.#log = options.log;
+    this.#contextWindow = options.config.contextWindow;
     this.#state = {
       lab: { phase: 'none' },
-      agent: { phase: 'offline', model: options.config.model, effort: options.config.effort },
+      agent: {
+        phase: 'offline',
+        model: options.config.model,
+        effort: options.config.effort,
+        contextWindow: options.config.contextWindow,
+        contextWindowCeiling: options.config.contextWindowCeiling,
+      },
     };
   }
 
@@ -160,11 +181,12 @@ export class HostRuntime {
   ): void {
     let nextAgent: HostState['agent'] = this.#state.agent;
     if (agent !== undefined) {
-      const { model, effort, phase } = { ...this.#state.agent, ...agent };
-      nextAgent =
-        agent.error === undefined
-          ? { model, effort, phase }
-          : { model, effort, phase, error: agent.error };
+      const { model, effort, phase, contextWindow, contextWindowCeiling } = {
+        ...this.#state.agent,
+        ...agent,
+      };
+      const base = { model, effort, phase, contextWindow, contextWindowCeiling };
+      nextAgent = agent.error === undefined ? base : { ...base, error: agent.error };
     }
     this.#state = { lab: lab ?? this.#state.lab, agent: nextAgent };
     this.#emit({ type: 'state', state: this.#state });
@@ -292,6 +314,9 @@ export class HostRuntime {
       promptPlugin: this.#options.plugins.prompt,
       scopePlugin: this.#options.plugins.scope,
       toolsPlugin: this.#options.plugins.tools,
+      // The student's chosen working window; the overlay starts compaction near 80% of it for the
+      // lurad profile (decision 0012). The baseline ignores it.
+      contextWindow: this.#contextWindow,
       // Lurad's own system prompt; the baseline keeps dsh's persona (buildOverlay ignores it there).
       promptSections: luradPrompt(config.model).sections,
       ...(instructions !== undefined ? { instructions } : {}),
@@ -301,6 +326,7 @@ export class HostRuntime {
 
     const sessionId = `session-${randomUUID().replaceAll('-', '')}`;
     this.#stream.clear();
+    this.#spill.clear();
     const start =
       this.#options.startAgent ?? ((options: DshStartOptions) => DshProcess.start(options));
     // The event handlers ignore a process once it is no longer the current one.
@@ -326,6 +352,7 @@ export class HostRuntime {
             ssh: config.ssh,
             configFile: lab.ssh.configFile,
             log: this.#log.child({ component: 'lab-tools', labId: lab.summary.id }),
+            spill: this.#spill,
           },
           tool,
           input,
@@ -333,6 +360,9 @@ export class HostRuntime {
       events: {
         sessionEvent: (id, event) => {
           if (id !== this.#sessionId) return;
+          // Keep each large tool output in full for read_spill before it is capped for display.
+          const spilled = toolResultForSpill(event);
+          if (spilled !== undefined) this.#spill.record(spilled.callId, spilled.output);
           for (const agentEvent of fromSessionEvent(event)) {
             this.#stream.observe(agentEvent);
             this.#emitAgent(agentEvent);
@@ -423,6 +453,19 @@ export class HostRuntime {
   async stop(): Promise<boolean> {
     const { agent, sessionId } = this.#ready();
     return agent.cancel(sessionId);
+  }
+
+  /**
+   * Set the student's working window (decision 0012). It is clamped to the course ceiling and takes
+   * effect when the agent next starts; a running agent keeps the window it was launched with.
+   * Returns the window actually applied (after clamping).
+   */
+  updateContextWindow(contextWindow: ContextWindow): ContextWindow {
+    const ceiling = this.#state.agent.contextWindowCeiling;
+    const applied = contextWindow <= ceiling ? contextWindow : ceiling;
+    this.#contextWindow = applied;
+    this.#setState(undefined, { contextWindow: applied });
+    return applied;
   }
 
   /** Open a shell in the lab for connection `owner`; returns the terminal's id. */

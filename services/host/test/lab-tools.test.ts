@@ -1,11 +1,12 @@
 import { createLogger } from '@lurad/log';
 import type { ToolBridgeResult } from '@lurad/plugins/bridge';
-import { RUN_SCAN, SUBMIT_FLAG } from '@lurad/plugins/tools';
+import { READ_SPILL, RUN_SCAN, SUBMIT_FLAG } from '@lurad/plugins/tools';
 import type { ScopeEntry } from '@lurad/protocol';
 import { describe, expect, it } from 'vitest';
 
 import { handleToolRequest, parseNmapOpenPorts, scanPlan } from '../src/lab-tools.js';
 import type { LabToolsOptions } from '../src/lab-tools.js';
+import { SPILL_THRESHOLD, SpillStore } from '../src/spill.js';
 
 /** The refusal reason of a failed result; throws if the result was a success. */
 function refusal(result: ToolBridgeResult): string {
@@ -149,6 +150,35 @@ describe('handleToolRequest submit_flag', () => {
       'ok',
       false,
     );
+  });
+});
+
+describe('handleToolRequest read_spill', () => {
+  function withSpill(): LabToolsOptions {
+    const spill = new SpillStore();
+    spill.record('call-7', 'X'.repeat(SPILL_THRESHOLD));
+    return options({ spill });
+  }
+
+  it('recovers a spilled output by its tool call id', async () => {
+    const result = await handleToolRequest(withSpill(), READ_SPILL, { id: 'call-7' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected a success');
+    expect(result.value).toMatchObject({ bytes: SPILL_THRESHOLD, truncated: false });
+  });
+
+  it('refuses when nothing was spilled for that id', async () => {
+    const result = await handleToolRequest(withSpill(), READ_SPILL, { id: 'call-none' });
+    expect(refusal(result)).toContain('call-none');
+  });
+
+  it('refuses a missing id', async () => {
+    expect(await handleToolRequest(withSpill(), READ_SPILL, {})).toHaveProperty('ok', false);
+  });
+
+  it('refuses when no spill store is configured (the baseline)', async () => {
+    const result = await handleToolRequest(options(), READ_SPILL, { id: 'call-7' });
+    expect(result).toHaveProperty('ok', false);
   });
 });
 
