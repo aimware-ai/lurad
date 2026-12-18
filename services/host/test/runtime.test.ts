@@ -29,7 +29,14 @@ function setup() {
     },
     labs: labs.asClient(),
     gateway: { baseUrl: 'http://127.0.0.1:1/anthropic', token: 'g'.repeat(40) },
-    plugins: { lab: '/plugins/lab.js', bridge: '/plugins/bridge.js', instructions: '/plugins/instructions.js', prompt: '/plugins/prompt.js', scope: '/plugins/scope.js' },
+    plugins: {
+      lab: '/plugins/lab.js',
+      bridge: '/plugins/bridge.js',
+      instructions: '/plugins/instructions.js',
+      prompt: '/plugins/prompt.js',
+      scope: '/plugins/scope.js',
+      tools: '/plugins/tools.js',
+    },
     log,
     startAgent: agents.start,
     openTerminal: terminals.open,
@@ -70,6 +77,8 @@ describe('HostRuntime labs', () => {
     const overlay = readFileSync(join(dir, 'overlay.json'), 'utf8');
     expect(overlay).toContain('"lurad-lab"');
     expect(overlay).toContain('"/plugins/bridge.js"');
+    // Lurad's toolset is always inserted for the lurad profile.
+    expect(overlay).toContain('"/plugins/tools.js"');
     // hello-lab's fake summary carries no scope, so no scope section is injected.
     expect(overlay).not.toContain('"lurad-scope"');
 
@@ -81,6 +90,8 @@ describe('HostRuntime labs', () => {
       gatewayToken: 'g'.repeat(40),
       expectGuard: { host: 'lab', cwd: '/home/student/work' },
     });
+    // The Host wires a lab-tool handler so run_scan/submit_flag can be answered over the bridge.
+    expect(typeof options.onToolRequest).toBe('function');
     expect(existsSync(options.localCwd)).toBe(true);
   });
 

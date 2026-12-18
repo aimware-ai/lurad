@@ -18,7 +18,7 @@ import type { Readable, Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 
 import type { Logger } from '@lurad/log';
-import type { BridgeOutMessage } from '@lurad/plugins/bridge';
+import type { BridgeInMessage, BridgeOutMessage, ToolBridgeResult } from '@lurad/plugins/bridge';
 import type { Effort } from '@lurad/protocol';
 
 import { childEnv } from './env.js';
@@ -52,6 +52,14 @@ export interface DshStartOptions {
   readonly log: Logger;
   readonly events: Partial<DshEvents>;
   readonly startTimeoutMs?: number;
+  /**
+   * Answer a `tool.request` from `lurad-tools` (decision 0011). Must always resolve; its result is
+   * written back on the bridge. Omitted for a profile with no Lurad tools, which never sends one.
+   */
+  readonly onToolRequest?: (request: {
+    readonly tool: string;
+    readonly input: unknown;
+  }) => Promise<ToolBridgeResult>;
 }
 
 export class DshError extends Error {
@@ -99,6 +107,7 @@ export class DshProcess {
   };
   readonly #log: Logger;
   readonly #events: Partial<DshEvents>;
+  readonly #onToolRequest: DshStartOptions['onToolRequest'];
   readonly #pending = new Map<number, Pending>();
   readonly #cancels = new Map<string, ((cancelled: boolean) => void)[]>();
   readonly #exited: Promise<void>;
@@ -123,6 +132,7 @@ export class DshProcess {
     };
     this.#log = options.log;
     this.#events = options.events;
+    this.#onToolRequest = options.onToolRequest;
     this.#exited = new Promise((resolve) => {
       child.once('exit', (code, signal) => {
         this.#closed = true;
@@ -245,9 +255,39 @@ export class DshProcess {
           for (const waiter of waiters ?? []) waiter(message.cancelled);
           break;
         }
+        case 'tool.request':
+          this.#onBridgeToolRequest(message);
+          break;
       }
     });
     return guard;
+  }
+
+  /** Answer a Lurad tool's bridge request, writing a `tool.result` back whatever the outcome. */
+  #onBridgeToolRequest(message: Extract<BridgeOutMessage, { type: 'tool.request' }>): void {
+    const reply = (result: ToolBridgeResult) => {
+      this.#sendBridge({ type: 'tool.result', id: message.id, result });
+    };
+    const handler = this.#onToolRequest;
+    if (handler === undefined) {
+      this.#log.warn('a Lurad tool request arrived but no handler is configured', {
+        tool: message.tool,
+      });
+      reply({ ok: false, reason: 'the Host cannot run lab tools for this agent' });
+      return;
+    }
+    handler({ tool: message.tool, input: message.input }).then(reply, (error: unknown) => {
+      this.#log.error('a Lurad tool request handler threw', {
+        tool: message.tool,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      reply({ ok: false, reason: 'the lab tool failed on the Host' });
+    });
+  }
+
+  #sendBridge(message: BridgeInMessage): void {
+    if (this.#closed) return;
+    this.#pipes.bridgeIn.write(`${JSON.stringify(message)}\n`);
   }
 
   #onRpcLine(line: string): void {
@@ -330,7 +370,7 @@ export class DshProcess {
       waiters.push(resolve);
       this.#cancels.set(sessionId, waiters);
     });
-    this.#pipes.bridgeIn.write(`${JSON.stringify({ type: 'cancel', sessionId })}\n`);
+    this.#sendBridge({ type: 'cancel', sessionId });
     return withTimeout(answer, timeoutMs, 'dsh did not answer the stop request').catch(() => false);
   }
 

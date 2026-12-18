@@ -27,6 +27,7 @@ const make = (profile: AgentProfile, instructions?: string, scope?: string) =>
     instructionsPlugin: 'C:\\repo\\packages\\plugins\\dist\\instructions.js',
     promptPlugin: '/repo/packages/plugins/dist/prompt.js',
     scopePlugin: 'C:\\repo\\packages\\plugins\\dist\\scope.js',
+    toolsPlugin: 'C:\\repo\\packages\\plugins\\dist\\tools.js',
     promptSections: PROMPT_SECTIONS,
     ...(instructions !== undefined ? { instructions } : {}),
     ...(scope !== undefined ? { scope } : {}),
@@ -72,7 +73,11 @@ describe('buildOverlay', () => {
     expect(byId('lurad-lab')).toEqual({
       id: 'lurad-lab',
       name: 'C:/repo/packages/plugins/dist/lab.js',
-      config: { host: 'lab', cwd: '/home/student/work' },
+      config: {
+        host: 'lab',
+        cwd: '/home/student/work',
+        independentTools: ['run_scan', 'submit_flag'],
+      },
     });
     expect(byId('lurad-bridge')?.config).toEqual({ out: 3, in: 4 });
   });
@@ -106,7 +111,7 @@ describe('buildOverlay', () => {
     expect(byId('agent-instructions')).toBeUndefined();
   });
 
-  it("injects the exercise scope for Lurad as policy, after the persona and before instructions", () => {
+  it('injects the exercise scope for Lurad as policy, after the persona and before instructions', () => {
     const entry = withScope.find((item) => item.id === 'lurad-scope');
     expect(entry).toEqual({
       id: 'lurad-scope',
@@ -123,8 +128,35 @@ describe('buildOverlay', () => {
   });
 
   it('never gives the baseline a scope plugin', () => {
-    const baselineWithScope = make('dsh-baseline', undefined, '# Authorised scope\n- web: ports 8080');
-    expect(baselineWithScope.some((entry) => 'insert' in entry && entry.insert.some((i) => i.id === 'lurad-scope'))).toBe(false);
+    const baselineWithScope = make(
+      'dsh-baseline',
+      undefined,
+      '# Authorised scope\n- web: ports 8080',
+    );
+    expect(
+      baselineWithScope.some(
+        (entry) => 'insert' in entry && entry.insert.some((i) => i.id === 'lurad-scope'),
+      ),
+    ).toBe(false);
+  });
+
+  it("inserts Lurad's toolset after the bridge and lists its tools as independent", () => {
+    expect(byId('lurad-tools')).toEqual({
+      id: 'lurad-tools',
+      name: 'C:/repo/packages/plugins/dist/tools.js',
+    });
+    const ids = inserted.map((entry) => entry.id);
+    // lurad-tools injects luradBridge, which lurad-bridge provides, so it comes after the bridge.
+    expect(ids.indexOf('lurad-bridge')).toBeLessThan(ids.indexOf('lurad-tools'));
+    // lurad-lab's guard admits the independent tools only because they are listed.
+    expect(byId('lurad-lab')?.config?.independentTools).toEqual(['run_scan', 'submit_flag']);
+  });
+
+  it('gives the baseline no toolset and no independent-tool allowance', () => {
+    expect(baselineInserts.some((entry) => entry.id === 'lurad-tools')).toBe(false);
+    const baselineLab = baselineInserts.find((entry) => entry.id === 'lurad-lab');
+    expect(baselineLab?.config).toEqual({ host: 'lab', cwd: '/home/student/work' });
+    expect(baselineLab?.config?.independentTools).toBeUndefined();
   });
 
   it('gives the baseline dsh its own AGENTS.md/CLAUDE.md loader instead', () => {

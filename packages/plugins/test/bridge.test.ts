@@ -11,6 +11,7 @@ import type {
   BridgeAgent,
   BridgeChannel,
   BridgePluginContext,
+  LuradBridge,
 } from '../src/bridge.js';
 
 describe('parseConfig', () => {
@@ -61,6 +62,26 @@ describe('parseInMessage', () => {
       sessionId: 'x',
     });
   });
+  it('accepts a successful and a failed tool.result', () => {
+    expect(
+      parseInMessage(
+        '{"type":"tool.result","id":"r1","result":{"ok":true,"value":{"open":[8080]}}}',
+      ),
+    ).toEqual({
+      type: 'tool.result',
+      id: 'r1',
+      result: { ok: true, value: { open: [8080] } },
+    });
+    expect(
+      parseInMessage(
+        '{"type":"tool.result","id":"r2","result":{"ok":false,"reason":"out of scope"}}',
+      ),
+    ).toEqual({
+      type: 'tool.result',
+      id: 'r2',
+      result: { ok: false, reason: 'out of scope' },
+    });
+  });
   it.each([
     'nope',
     '[]',
@@ -69,6 +90,10 @@ describe('parseInMessage', () => {
     '{"type":"cancel","sessionId":""}',
     '{"type":"exec","sessionId":"x"}',
     `{"type":"cancel","sessionId":"${'x'.repeat(5000)}"}`,
+    '{"type":"tool.result","id":"","result":{"ok":true}}',
+    '{"type":"tool.result","id":"r","result":{"ok":false}}',
+    '{"type":"tool.result","id":"r","result":{}}',
+    '{"type":"tool.result","id":"r"}',
   ])('rejects %s', (line) => {
     expect(parseInMessage(line)).toBeUndefined();
   });
@@ -94,18 +119,28 @@ function harness() {
       lineListener = listener;
     },
   };
+  let bridgeService: LuradBridge | undefined;
   const ctx: BridgePluginContext = {
     luradLabGuard: { host: 'lab', cwd: '/w' },
     agents: { get: (id) => (id === 'live' ? agent : undefined) },
+    provide: (_name, value) => {
+      bridgeService = value;
+      return () => undefined;
+    },
     on: (_name, listener) => {
       streamListener = listener;
       return () => undefined;
     },
   };
   apply(ctx, {}, channel);
+  const service = (): LuradBridge => {
+    if (bridgeService === undefined) throw new Error('luradBridge was not provided');
+    return bridgeService;
+  };
   return {
     written,
     cancelled,
+    service,
     line: (l: string) => lineListener?.(l),
     stream: (frame: AssistantStreamFrame) => streamListener?.({ agent, frame }),
   };
@@ -134,10 +169,72 @@ describe('apply', () => {
     ]);
   });
 
+  const toolRequest = (written: readonly unknown[]) => {
+    const sent = written.find(
+      (m): m is { type: 'tool.request'; id: string; tool: string; input: unknown } =>
+        typeof m === 'object' && m !== null && (m as { type?: unknown }).type === 'tool.request',
+    );
+    if (sent === undefined) throw new Error('no tool.request was sent');
+    return sent;
+  };
+
+  it('forwards a tool request and resolves with the Host answer', async () => {
+    const h = harness();
+    const result = h.service().request('run_scan', { target: 'web' });
+    const sent = toolRequest(h.written);
+    expect(sent).toMatchObject({
+      type: 'tool.request',
+      tool: 'run_scan',
+      input: { target: 'web' },
+    });
+    expect(typeof sent.id).toBe('string');
+    h.line(
+      JSON.stringify({
+        type: 'tool.result',
+        id: sent.id,
+        result: { ok: true, value: { open: [8080] } },
+      }),
+    );
+    await expect(result).resolves.toEqual({ ok: true, value: { open: [8080] } });
+  });
+
+  it('ignores a tool.result whose id matches no pending request', async () => {
+    const h = harness();
+    const result = h.service().request('run_scan', { target: 'web' });
+    h.line(
+      JSON.stringify({ type: 'tool.result', id: 'no-such-id', result: { ok: true, value: 1 } }),
+    );
+    const sent = toolRequest(h.written);
+    h.line(
+      JSON.stringify({
+        type: 'tool.result',
+        id: sent.id,
+        result: { ok: false, reason: 'out of scope' },
+      }),
+    );
+    await expect(result).resolves.toEqual({ ok: false, reason: 'out of scope' });
+  });
+
+  it('resolves as cancelled on abort and sends nothing when already aborted', async () => {
+    const h = harness();
+    const pre = new AbortController();
+    pre.abort();
+    await expect(h.service().request('run_scan', {}, pre.signal)).resolves.toEqual({
+      ok: false,
+      reason: 'the request was cancelled',
+    });
+    expect(h.written.some((m) => (m as { type?: unknown }).type === 'tool.request')).toBe(false);
+
+    const ctrl = new AbortController();
+    const result = h.service().request('run_scan', {}, ctrl.signal);
+    ctrl.abort();
+    await expect(result).resolves.toEqual({ ok: false, reason: 'the request was cancelled' });
+  });
+
   it('talks both ways over real inherited pipes', async () => {
     const script = `
       import { apply } from ${JSON.stringify(new URL('../src/bridge.ts', import.meta.url).href)};
-      apply({ luradLabGuard: { host: 'lab', cwd: '/w' }, agents: { get: () => ({ session: { id: 's' }, cancel() { setTimeout(() => process.exit(0), 50); } }) }, on() {} }, {});
+      apply({ luradLabGuard: { host: 'lab', cwd: '/w' }, agents: { get: () => ({ session: { id: 's' }, cancel() { setTimeout(() => process.exit(0), 50); } }) }, provide() { return () => {}; }, on() {} }, {});
     `;
     const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
       stdio: ['ignore', 'ignore', 'inherit', 'pipe', 'pipe'],

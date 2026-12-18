@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+
+import type { LuradBridge, ToolBridgeResult } from '../src/bridge.js';
+import {
+  apply,
+  LURAD_TOOL_NAMES,
+  RUN_SCAN,
+  SUBMIT_FLAG,
+  ToolInputError,
+  ToolRequestError,
+} from '../src/tools.js';
+import type { ToolsPluginContext } from '../src/tools.js';
+
+/** A registered tool, captured as the loosely-typed shape `ctx.tools.register` receives. */
+interface Registered {
+  readonly name: string;
+  readonly description: string;
+  readonly parameters: Record<string, unknown>;
+  readonly host: string;
+  readonly output: {
+    readonly schema: Record<string, unknown>;
+    render(args: unknown, value: unknown): { type: 'text'; text: string }[];
+  };
+  execute(args: unknown, exec: { readonly signal: AbortSignal }): Promise<unknown>;
+}
+
+interface Call {
+  readonly tool: string;
+  readonly input: unknown;
+}
+
+function harness(
+  answer: ToolBridgeResult = { ok: true, value: { host: 'web', scanned: [8080], open: [8080] } },
+) {
+  const calls: Call[] = [];
+  const bridge: LuradBridge = {
+    request: (tool, input) => {
+      calls.push({ tool, input });
+      return Promise.resolve(answer);
+    },
+  };
+  const registered: Registered[] = [];
+  const ctx: ToolsPluginContext = {
+    tools: {
+      register: (tool) => {
+        registered.push(tool as unknown as Registered);
+        return () => undefined;
+      },
+    },
+    luradBridge: bridge,
+  };
+  apply(ctx);
+  const tool = (name: string): Registered => {
+    const found = registered.find((entry) => entry.name === name);
+    if (found === undefined) throw new Error(`tool ${name} was not registered`);
+    return found;
+  };
+  const exec = { signal: new AbortController().signal };
+  return { calls, registered, tool, exec };
+}
+
+describe('apply', () => {
+  it('registers run_scan and submit_flag as independent tools', () => {
+    const h = harness();
+    expect(h.registered.map((entry) => entry.name).sort()).toEqual([...LURAD_TOOL_NAMES].sort());
+    for (const entry of h.registered) {
+      expect(entry.host).toBe('independent');
+      expect(entry.parameters.type).toBe('object');
+      expect(entry.output.schema.type).toBe('object');
+      expect(entry.description.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('run_scan declares target required and ports as optional integers', () => {
+    const scan = harness().tool(RUN_SCAN);
+    const params = scan.parameters as {
+      required: string[];
+      properties: Record<string, { type: string; items?: { type: string } }>;
+    };
+    expect(params.required).toEqual(['target']);
+    expect(params.properties.target?.type).toBe('string');
+    expect(params.properties.ports?.type).toBe('array');
+    expect(params.properties.ports?.items?.type).toBe('integer');
+  });
+});
+
+describe('run_scan execute', () => {
+  it('forwards an in-scope request and returns the Host value', async () => {
+    const h = harness({ ok: true, value: { host: 'web', scanned: [8080, 9000], open: [8080] } });
+    const value = await h.tool(RUN_SCAN).execute({ target: 'web' }, h.exec);
+    expect(h.calls).toEqual([{ tool: RUN_SCAN, input: { target: 'web' } }]);
+    expect(value).toEqual({ host: 'web', scanned: [8080, 9000], open: [8080] });
+  });
+
+  it('forwards requested ports when valid', async () => {
+    const h = harness();
+    await h.tool(RUN_SCAN).execute({ target: 'web', ports: [8080] }, h.exec);
+    expect(h.calls).toEqual([{ tool: RUN_SCAN, input: { target: 'web', ports: [8080] } }]);
+  });
+
+  it('throws the Host refusal as a tool error', async () => {
+    const h = harness({ ok: false, reason: '"printer" is not an authorised target' });
+    await expect(h.tool(RUN_SCAN).execute({ target: 'printer' }, h.exec)).rejects.toBeInstanceOf(
+      ToolRequestError,
+    );
+    expect(h.calls).toHaveLength(1);
+  });
+
+  it('rejects bad arguments without calling the bridge', async () => {
+    const h = harness();
+    const scan = h.tool(RUN_SCAN);
+    await expect(scan.execute({}, h.exec)).rejects.toBeInstanceOf(ToolInputError);
+    await expect(scan.execute({ target: 'web', ports: [0] }, h.exec)).rejects.toBeInstanceOf(
+      ToolInputError,
+    );
+    await expect(scan.execute({ target: 'web', ports: ['80'] }, h.exec)).rejects.toBeInstanceOf(
+      ToolInputError,
+    );
+    expect(h.calls).toHaveLength(0);
+  });
+
+  it('renders the open ports as text', () => {
+    const scan = harness().tool(RUN_SCAN);
+    expect(
+      scan.output.render({ target: 'web' }, { host: 'web', scanned: [8080, 9000], open: [8080] }),
+    ).toEqual([{ type: 'text', text: 'Scanned web (ports 8080, 9000): open ports: 8080.' }]);
+    expect(
+      scan.output.render({ target: 'web' }, { host: 'web', scanned: [9000], open: [] }),
+    ).toEqual([{ type: 'text', text: 'Scanned web (ports 9000): no open ports.' }]);
+  });
+});
+
+describe('submit_flag execute', () => {
+  it('forwards the flag and returns the acknowledgement', async () => {
+    const h = harness({ ok: true, value: { recorded: true } });
+    const value = await h.tool(SUBMIT_FLAG).execute({ flag: 'FLAG{x}' }, h.exec);
+    expect(h.calls).toEqual([{ tool: SUBMIT_FLAG, input: { flag: 'FLAG{x}' } }]);
+    expect(value).toEqual({ recorded: true });
+  });
+
+  it('rejects a missing or blank flag without calling the bridge', async () => {
+    const h = harness();
+    const flag = h.tool(SUBMIT_FLAG);
+    await expect(flag.execute({}, h.exec)).rejects.toBeInstanceOf(ToolInputError);
+    await expect(flag.execute({ flag: '   ' }, h.exec)).rejects.toBeInstanceOf(ToolInputError);
+    expect(h.calls).toHaveLength(0);
+  });
+});

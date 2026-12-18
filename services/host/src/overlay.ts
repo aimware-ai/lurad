@@ -29,6 +29,8 @@
  *
  * The file is JSON, which YAML reads as-is, so no value needs YAML quoting.
  */
+import { LURAD_TOOL_NAMES } from '@lurad/plugins/tools';
+
 import type { AgentProfile } from './config.js';
 import type { LabSshFiles } from './ssh-files.js';
 import { LAB_HOST_ALIAS } from './ssh-files.js';
@@ -50,6 +52,7 @@ export interface OverlayOptions {
   readonly instructionsPlugin: string;
   readonly promptPlugin: string;
   readonly scopePlugin: string;
+  readonly toolsPlugin: string;
   /**
    * The merged `AGENTS.md`/`LURAD.md` text the Host read from the lab, for the `lurad` profile.
    * Omitted when no instruction file is present; the baseline ignores it.
@@ -171,11 +174,18 @@ export function buildOverlay(options: OverlayOptions): OverlayEntry[] {
     });
   }
 
+  // Lurad's lab tools (run_scan, submit_flag) are `independent`, which lurad-lab's guard denies
+  // unless the names are listed. Only the lurad profile registers them, so only it allows them; the
+  // baseline keeps an empty list, so its guard is unchanged.
+  const labConfig: Record<string, unknown> = { host: LAB_HOST_ALIAS, cwd: options.workdir };
+  if (options.profile === 'lurad') {
+    labConfig.independentTools = [...LURAD_TOOL_NAMES];
+  }
   inserts.push(
     {
       id: 'lurad-lab',
       name: slash(options.labPlugin),
-      config: { host: LAB_HOST_ALIAS, cwd: options.workdir },
+      config: labConfig,
     },
     {
       id: 'lurad-bridge',
@@ -183,6 +193,12 @@ export function buildOverlay(options: OverlayOptions): OverlayEntry[] {
       config: { out: 3, in: 4 },
     },
   );
+
+  // Lurad's toolset forwards its lab tools to the Host over lurad-bridge (decision 0011). It injects
+  // `luradBridge`, so it is inserted after the bridge. The baseline gets no Lurad tools.
+  if (options.profile === 'lurad') {
+    inserts.push({ id: 'lurad-tools', name: slash(options.toolsPlugin) });
+  }
 
   const entries: OverlayEntry[] = [
     { id: 'persistent-bash', disabled: true },

@@ -29,6 +29,7 @@ import type { DshStartOptions } from './dsh.js';
 import { LabApiError } from './lab-client.js';
 import type { LabControllerClient } from './lab-client.js';
 import { readLabInstructions } from './instructions.js';
+import { handleToolRequest } from './lab-tools.js';
 import { buildOverlay } from './overlay.js';
 import { renderScope } from './scope.js';
 import { removeLabSshFiles, writeLabSshFiles } from './ssh-files.js';
@@ -77,6 +78,7 @@ export interface HostRuntimeOptions {
     readonly instructions: string;
     readonly prompt: string;
     readonly scope: string;
+    readonly tools: string;
   };
   readonly log: Logger;
   readonly startAgent?: (options: DshStartOptions) => Promise<AgentProcess>;
@@ -289,6 +291,7 @@ export class HostRuntime {
       instructionsPlugin: this.#options.plugins.instructions,
       promptPlugin: this.#options.plugins.prompt,
       scopePlugin: this.#options.plugins.scope,
+      toolsPlugin: this.#options.plugins.tools,
       // Lurad's own system prompt; the baseline keeps dsh's persona (buildOverlay ignores it there).
       promptSections: luradPrompt(config.model).sections,
       ...(instructions !== undefined ? { instructions } : {}),
@@ -313,6 +316,20 @@ export class HostRuntime {
       effort: config.effort,
       expectGuard: { host: 'lab', cwd: lab.access.workdir },
       log: this.#log.child({ component: 'dsh', labId: lab.summary.id }),
+      // Lurad's lab tools (run_scan, submit_flag) forward here over the bridge; the Host is the
+      // authoritative scope gate and runs the operation in this lab (decision 0011). The baseline
+      // has no such tools and never sends a request, but the handler is harmless to provide.
+      onToolRequest: ({ tool, input }) =>
+        handleToolRequest(
+          {
+            scope: lab.summary.scope,
+            ssh: config.ssh,
+            configFile: lab.ssh.configFile,
+            log: this.#log.child({ component: 'lab-tools', labId: lab.summary.id }),
+          },
+          tool,
+          input,
+        ),
       events: {
         sessionEvent: (id, event) => {
           if (id !== this.#sessionId) return;

@@ -25,6 +25,10 @@
     "./scope": {
       "types": "./dist/scope.d.ts",
       "default": "./dist/scope.js"
+    },
+    "./tools": {
+      "types": "./dist/tools.d.ts",
+      "default": "./dist/tools.js"
     }
   },
   "files": [
