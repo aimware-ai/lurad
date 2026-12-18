@@ -1,6 +1,6 @@
 /** Test doubles for the runtime's collaborators: Lab Controller, agent process and terminals. */
 import { generateSshKeyPair } from '@lurad/lab-controller';
-import type { LabAccess, LabSummary } from '@lurad/protocol';
+import type { LabAccess, LabSummary, ScopeEntry } from '@lurad/protocol';
 
 import type { DshEvents, DshStartOptions } from '../src/dsh.js';
 import { LabApiError } from '../src/lab-client.js';
@@ -12,6 +12,7 @@ export function labSummary(
   id: string,
   exercise = 'hello-lab',
   status: LabSummary['status'] = 'running',
+  scope: readonly ScopeEntry[] = [],
 ): LabSummary {
   return {
     id,
@@ -20,6 +21,7 @@ export function labSummary(
     createdAt: '2026-12-17T00:00:00.000Z',
     workdir: '/home/student/work',
     machines: [{ name: 'box', role: 'attack-box', running: true }],
+    scope,
   };
 }
 

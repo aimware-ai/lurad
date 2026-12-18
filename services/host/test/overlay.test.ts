@@ -8,7 +8,7 @@ const PROMPT_SECTIONS = [
   { name: 'lurad:safety', order: 20, text: 'Everything runs in the lab.' },
 ];
 
-const make = (profile: AgentProfile, instructions?: string) =>
+const make = (profile: AgentProfile, instructions?: string, scope?: string) =>
   buildOverlay({
     profile,
     ssh: {
@@ -26,8 +26,10 @@ const make = (profile: AgentProfile, instructions?: string) =>
     bridgePlugin: '/repo/packages/plugins/dist/bridge.js',
     instructionsPlugin: 'C:\\repo\\packages\\plugins\\dist\\instructions.js',
     promptPlugin: '/repo/packages/plugins/dist/prompt.js',
+    scopePlugin: 'C:\\repo\\packages\\plugins\\dist\\scope.js',
     promptSections: PROMPT_SECTIONS,
     ...(instructions !== undefined ? { instructions } : {}),
+    ...(scope !== undefined ? { scope } : {}),
   });
 
 const overlay = make('lurad');
@@ -38,6 +40,10 @@ const topConfig = (id: string) =>
 
 const withInstructions = make('lurad', 'AGENTS rules\n\nLURAD rules').flatMap((entry) =>
   'insert' in entry ? entry.insert : [],
+);
+
+const withScope = make('lurad', undefined, '# Authorised scope\n- web: ports 8080').flatMap(
+  (entry) => ('insert' in entry ? entry.insert : []),
 );
 
 const baselineInserts = make('dsh-baseline').flatMap((entry) =>
@@ -98,6 +104,27 @@ describe('buildOverlay', () => {
   it('adds no instruction plugin for Lurad when the lab has no instruction files', () => {
     expect(byId('lurad-instructions')).toBeUndefined();
     expect(byId('agent-instructions')).toBeUndefined();
+  });
+
+  it("injects the exercise scope for Lurad as policy, after the persona and before instructions", () => {
+    const entry = withScope.find((item) => item.id === 'lurad-scope');
+    expect(entry).toEqual({
+      id: 'lurad-scope',
+      name: 'C:/repo/packages/plugins/dist/scope.js',
+      config: { text: '# Authorised scope\n- web: ports 8080' },
+    });
+    const ids = withScope.map((item) => item.id);
+    expect(ids.indexOf('lurad-prompt')).toBeLessThan(ids.indexOf('lurad-scope'));
+    expect(ids.indexOf('lurad-scope')).toBeLessThan(ids.indexOf('lurad-lab'));
+  });
+
+  it('adds no scope plugin for Lurad when the exercise sets no scope', () => {
+    expect(byId('lurad-scope')).toBeUndefined();
+  });
+
+  it('never gives the baseline a scope plugin', () => {
+    const baselineWithScope = make('dsh-baseline', undefined, '# Authorised scope\n- web: ports 8080');
+    expect(baselineWithScope.some((entry) => 'insert' in entry && entry.insert.some((i) => i.id === 'lurad-scope'))).toBe(false);
   });
 
   it('gives the baseline dsh its own AGENTS.md/CLAUDE.md loader instead', () => {

@@ -9,6 +9,7 @@ export type {
   LabMachine,
   LabStatus,
   LabSummary,
+  ScopeEntry,
 } from './lab.js';
 export {
   ClientMessageError,

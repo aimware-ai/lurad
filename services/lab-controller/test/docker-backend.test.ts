@@ -1,7 +1,7 @@
 import { createLogger } from '@lurad/log';
 import { describe, expect, it } from 'vitest';
 
-import { DockerLabBackend, LABEL } from '../src/docker/backend.js';
+import { DockerLabBackend, LABEL, parseScopeLabel } from '../src/docker/backend.js';
 import type { LabImages } from '../src/docker/images.js';
 import { LabError } from '../src/errors.js';
 import type { Exercise, ExerciseCatalog, WorkspaceSeed } from '../src/exercise.js';
@@ -68,6 +68,7 @@ describe('DockerLabBackend.create', () => {
         { name: 'db', role: 'target', running: true },
         { name: 'target', role: 'target', running: true },
       ],
+      scope: [{ host: 'target', ports: [8080] }],
     });
     const [network] = [...docker.networks.values()];
     expect(network?.args).toContain('--internal');
@@ -279,5 +280,40 @@ describe('DockerLabBackend lifecycle', () => {
     await expect(backend.delete('lab-1')).rejects.toMatchObject({ code: 'busy' });
     await reset;
     expect(await backend.delete('lab-1')).toBe(true);
+  });
+
+  it('stores the exercise scope as a label and round-trips it onto the summary', async () => {
+    const { docker, backend } = setup();
+    await backend.create(exercise);
+    // The scope label is written on every container as one JSON value.
+    for (const run of docker.runs) {
+      expect(run).toContain('--label');
+      expect(run).toContain(`${LABEL.scope}=[{"host":"target","ports":[8080]}]`);
+    }
+    expect((await backend.get('lab-1'))?.scope).toEqual([{ host: 'target', ports: [8080] }]);
+    expect((await backend.list())[0]?.scope).toEqual([{ host: 'target', ports: [8080] }]);
+  });
+});
+
+describe('parseScopeLabel', () => {
+  it('reads a valid scope label', () => {
+    expect(parseScopeLabel('[{"host":"web","ports":[8080,9000]}]')).toEqual([
+      { host: 'web', ports: [8080, 9000] },
+    ]);
+  });
+
+  it('falls back to empty scope for a missing or malformed label', () => {
+    expect(parseScopeLabel(undefined)).toEqual([]);
+    expect(parseScopeLabel('not json')).toEqual([]);
+    expect(parseScopeLabel('{}')).toEqual([]);
+    expect(parseScopeLabel('[{"host":"web"}]')).toEqual([]);
+    expect(parseScopeLabel('[{"host":"web","ports":[0]}]')).toEqual([]);
+    expect(parseScopeLabel('[{"host":"","ports":[80]}]')).toEqual([]);
+  });
+
+  it('drops only the malformed entries, keeping the rest', () => {
+    expect(
+      parseScopeLabel('[{"host":"web","ports":[80]},{"host":"x","ports":[70000]}]'),
+    ).toEqual([{ host: 'web', ports: [80] }]);
   });
 });

@@ -22,6 +22,19 @@ export interface LabMachine {
   readonly running: boolean;
 }
 
+/**
+ * One target the exercise authorises the agent to test, and on which TCP ports. A machine on the
+ * lab network that is not named here is out of scope: the agent must not scan, connect to or
+ * otherwise touch it. Carried on {@link LabSummary} so the Host can state the boundary to the
+ * agent and the window can show it on the lab-status panel.
+ */
+export interface ScopeEntry {
+  /** A target's machine name (one of the lab's {@link LabMachine} names, never `box`). */
+  readonly host: string;
+  /** The in-scope TCP ports on that host, each 1–65535. */
+  readonly ports: readonly number[];
+}
+
 export interface LabSummary {
   readonly id: string;
   readonly exercise: string;
@@ -31,6 +44,8 @@ export interface LabSummary {
   /** The student's workspace inside the attack box. */
   readonly workdir: string;
   readonly machines: readonly LabMachine[];
+  /** The exercise's authorised scope; empty when the exercise sets none. */
+  readonly scope: readonly ScopeEntry[];
 }
 
 /**

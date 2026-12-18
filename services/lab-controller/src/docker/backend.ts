@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto';
 
 import type { Logger } from '@lurad/log';
 import { LAB_ID_PATTERN } from '@lurad/protocol';
-import type { LabAccess, LabMachine, LabStatus, LabSummary } from '@lurad/protocol';
+import type { LabAccess, LabMachine, LabStatus, LabSummary, ScopeEntry } from '@lurad/protocol';
 
 import type { LabBackend } from '../backend.js';
 import { LabError } from '../errors.js';
@@ -35,6 +35,7 @@ export const LABEL = {
   machine: 'dev.lurad.machine',
   created: 'dev.lurad.created',
   hostKey: 'dev.lurad.hostkey',
+  scope: 'dev.lurad.scope',
 } as const;
 
 /** The student account in the attack-box image (`labs/images/attack-box`). */
@@ -92,7 +93,12 @@ const names = {
   target: (labId: string, target: string) => `lurad-${labId}-t-${target}`,
 };
 
-function labLabels(labId: string, exerciseId: string, created: string): string[] {
+function labLabels(
+  labId: string,
+  exerciseId: string,
+  created: string,
+  scope: readonly ScopeEntry[],
+): string[] {
   return [
     '--label',
     `${LABEL.lab}=${labId}`,
@@ -100,7 +106,44 @@ function labLabels(labId: string, exerciseId: string, created: string): string[]
     `${LABEL.exercise}=${exerciseId}`,
     '--label',
     `${LABEL.created}=${created}`,
+    // The exercise's scope, carried on the lab so every summary can state the boundary. A single
+    // JSON value; it stays on the box and targets alike, so any member yields it on inspect.
+    '--label',
+    `${LABEL.scope}=${JSON.stringify(scope)}`,
   ];
+}
+
+/**
+ * Read a scope label back into {@link ScopeEntry}s. The value is written from an already-validated
+ * exercise, so this only guards against a missing or hand-edited label: anything malformed yields
+ * an empty scope rather than throwing, so a lab still summarises.
+ */
+export function parseScopeLabel(raw: string | undefined): ScopeEntry[] {
+  if (raw === undefined) return [];
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(value)) return [];
+  const entries: ScopeEntry[] = [];
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null) continue;
+    const { host, ports } = item as Record<string, unknown>;
+    if (typeof host !== 'string' || host.length === 0) continue;
+    if (
+      !Array.isArray(ports) ||
+      !ports.every(
+        (port): port is number =>
+          Number.isInteger(port) && (port as number) >= 1 && (port as number) <= 65535,
+      )
+    ) {
+      continue;
+    }
+    entries.push({ host, ports: [...ports] });
+  }
+  return entries;
 }
 
 /**
@@ -245,7 +288,7 @@ export class DockerLabBackend implements LabBackend {
       targetImages.set(target.name, await this.#images.ensure(target.image));
 
     const created = this.#now().toISOString();
-    const labels = labLabels(labId, exercise.id, created);
+    const labels = labLabels(labId, exercise.id, created, exercise.scope);
     const hostKey = generateSshKeyPair(`lurad-lab@${labId}`);
     const clientKey = generateSshKeyPair(`lurad-client@${labId}`);
     const network = names.network(labId);
@@ -509,5 +552,6 @@ function summarize(labId: string, members: readonly InspectedContainer[]): LabSu
     createdAt: first === undefined ? '' : (labels(first)[LABEL.created] ?? ''),
     workdir: WORKDIR,
     machines,
+    scope: first === undefined ? [] : parseScopeLabel(labels(first)[LABEL.scope]),
   };
 }

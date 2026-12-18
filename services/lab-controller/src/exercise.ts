@@ -10,7 +10,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { LAB_ID_PATTERN } from '@lurad/protocol';
-import type { ExerciseSummary } from '@lurad/protocol';
+import type { ExerciseSummary, ScopeEntry } from '@lurad/protocol';
 
 export interface ExerciseTarget {
   readonly name: string;
@@ -23,10 +23,7 @@ export interface ExerciseTarget {
   readonly system?: true;
 }
 
-export interface ScopeEntry {
-  readonly host: string;
-  readonly ports: readonly number[];
-}
+export type { ScopeEntry };
 
 export interface Exercise extends ExerciseSummary {
   readonly attackBox: { readonly image: string };

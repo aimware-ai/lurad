@@ -49,11 +49,17 @@ export interface OverlayOptions {
   readonly bridgePlugin: string;
   readonly instructionsPlugin: string;
   readonly promptPlugin: string;
+  readonly scopePlugin: string;
   /**
    * The merged `AGENTS.md`/`LURAD.md` text the Host read from the lab, for the `lurad` profile.
    * Omitted when no instruction file is present; the baseline ignores it.
    */
   readonly instructions?: string;
+  /**
+   * The exercise's authorised scope, rendered as course-policy text, for the `lurad` profile.
+   * Omitted when the exercise sets no scope; the baseline ignores it.
+   */
+  readonly scope?: string;
   /**
    * Lurad's own system-prompt sections (from `@lurad/prompts`), for the `lurad` profile. When set,
    * the overlay blanks dsh's default persona and registers these through `lurad-prompt`. The
@@ -140,6 +146,16 @@ export function buildOverlay(options: OverlayOptions): OverlayEntry[] {
       id: 'lurad-prompt',
       name: slash(options.promptPlugin),
       config: { sections: options.promptSections },
+    });
+  }
+
+  // Lurad injects the exercise's authorised scope as course policy, right after the persona and
+  // before the instruction files (the blueprint's request order). The baseline is told no scope.
+  if (options.profile === 'lurad' && options.scope !== undefined) {
+    inserts.push({
+      id: 'lurad-scope',
+      name: slash(options.scopePlugin),
+      config: { text: options.scope },
     });
   }
 

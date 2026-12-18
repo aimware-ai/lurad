@@ -1,6 +1,6 @@
 # Lurad progress
 
-Updated: 2026-12-17
+Updated: 2026-12-18
 
 ## Current phase
 
@@ -9,7 +9,7 @@ each. The eval suite is being built first so every Phase 3 feature is measured a
 baseline (decision 0008). Phase 2's gate passed on 2026-12-17 (below); Phase 1's exit check on
 2026-12-16, Phase 0's on 2026-12-16.
 
-### Phase 3 status (2026-12-17)
+### Phase 3 status (2026-12-18)
 
 | Part                                                       | State                                                                 |
 | ---------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -23,7 +23,8 @@ baseline (decision 0008). Phase 2's gate passed on 2026-12-17 (below); Phase 1's
 | dsh baseline arm (`LURAD_AGENT_PROFILE=dsh-baseline`)      | Done; verified end to end in `host-baseline.docker.test.ts`           |
 | Instruction-file loading (`AGENTS.md`/`LURAD.md` from the lab) | Done: [decision 0009](decisions/0009-lurad-instruction-loader.md); verified in `host-instructions.docker.test.ts` |
 | Lurad prompts and context order (`@lurad/prompts`, `lurad-prompt`) | Done; Lurad persona + named sections replace dsh's default, verified end to end |
-| Agent features: toolset, compression slider, scope, Learn mode | Next (measured against the baseline)                          |
+| Scope as course policy (`lurad-scope`; scope on `LabSummary`)      | Done: [decision 0010](decisions/0010-scope-as-course-policy-context.md); verified in `host-scope.docker.test.ts` |
+| Agent features: toolset (incl. `run_scan`), compression slider, Learn mode | Next (measured against the baseline)                   |
 | Gate run (needs Moe's spend OK: ~$5 per full run)          | After the features                                                     |
 
 ### Phase 2 status (passed 2026-12-17)
@@ -105,11 +106,13 @@ public windows were tried; GitHub refuses pushes for about 20 s after any visibi
 
 ## Next
 
-Phase 3, remaining: the dsh baseline arm (`LURAD_AGENT_PROFILE=dsh-baseline` on the Host), then
-the agent features measured against it — the toolset, context order, the compression slider,
-LURAD.md and AGENTS.md loading, the scope check and Learn mode — then the gate run (Lurad vs
-plain dsh on the 20 tasks, three runs each). The gate run spends real money on the model
-(~$5 per full run), so it waits for Moe's go-ahead.
+Phase 3, remaining: the agent features still to build, measured against the baseline — the toolset
+(including `run_scan`, which will consult the scope through the toolset's Host-over-bridge execution
+path), the compression slider, and Learn mode — then the gate run (Lurad vs plain dsh on the 20
+tasks, three runs each). Done so far: the dsh baseline arm, context order and Lurad prompts,
+LURAD.md/AGENTS.md loading (decision 0009), and the scope check as course-policy context (decision
+0010). The gate run spends real money on the model (~$5 per full run), so it waits for Moe's
+go-ahead.
 
 Phase 1 (harness trial and vendoring), done:
 

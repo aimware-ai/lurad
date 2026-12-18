@@ -30,6 +30,7 @@ import { LabApiError } from './lab-client.js';
 import type { LabControllerClient } from './lab-client.js';
 import { readLabInstructions } from './instructions.js';
 import { buildOverlay } from './overlay.js';
+import { renderScope } from './scope.js';
 import { removeLabSshFiles, writeLabSshFiles } from './ssh-files.js';
 import type { LabSshFiles } from './ssh-files.js';
 import { LabTerminal } from './terminal.js';
@@ -75,6 +76,7 @@ export interface HostRuntimeOptions {
     readonly bridge: string;
     readonly instructions: string;
     readonly prompt: string;
+    readonly scope: string;
   };
   readonly log: Logger;
   readonly startAgent?: (options: DshStartOptions) => Promise<AgentProcess>;
@@ -272,6 +274,9 @@ export class HostRuntime {
         });
       }
     }
+    // The exercise's authorised scope, stated to the Lurad agent as course policy. Synchronous: it
+    // is already on the lab summary (the baseline is told none; buildOverlay ignores it there).
+    const scope = renderScope(lab.summary.scope);
     const overlay = buildOverlay({
       profile: config.agentProfile,
       ssh: lab.ssh,
@@ -283,9 +288,11 @@ export class HostRuntime {
       bridgePlugin: this.#options.plugins.bridge,
       instructionsPlugin: this.#options.plugins.instructions,
       promptPlugin: this.#options.plugins.prompt,
+      scopePlugin: this.#options.plugins.scope,
       // Lurad's own system prompt; the baseline keeps dsh's persona (buildOverlay ignores it there).
       promptSections: luradPrompt(config.model).sections,
       ...(instructions !== undefined ? { instructions } : {}),
+      ...(scope !== undefined ? { scope } : {}),
     });
     await writeFile(overlayFile, `${JSON.stringify(overlay, null, 2)}\n`, { mode: 0o600 });
 

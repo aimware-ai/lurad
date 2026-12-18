@@ -29,7 +29,7 @@ function setup() {
     },
     labs: labs.asClient(),
     gateway: { baseUrl: 'http://127.0.0.1:1/anthropic', token: 'g'.repeat(40) },
-    plugins: { lab: '/plugins/lab.js', bridge: '/plugins/bridge.js', instructions: '/plugins/instructions.js', prompt: '/plugins/prompt.js' },
+    plugins: { lab: '/plugins/lab.js', bridge: '/plugins/bridge.js', instructions: '/plugins/instructions.js', prompt: '/plugins/prompt.js', scope: '/plugins/scope.js' },
     log,
     startAgent: agents.start,
     openTerminal: terminals.open,
@@ -70,6 +70,8 @@ describe('HostRuntime labs', () => {
     const overlay = readFileSync(join(dir, 'overlay.json'), 'utf8');
     expect(overlay).toContain('"lurad-lab"');
     expect(overlay).toContain('"/plugins/bridge.js"');
+    // hello-lab's fake summary carries no scope, so no scope section is injected.
+    expect(overlay).not.toContain('"lurad-scope"');
 
     const options = agents.last.options;
     expect(options).toMatchObject({
@@ -80,6 +82,17 @@ describe('HostRuntime labs', () => {
       expectGuard: { host: 'lab', cwd: '/home/student/work' },
     });
     expect(existsSync(options.localCwd)).toBe(true);
+  });
+
+  it('injects the exercise scope into the overlay for Lurad', async () => {
+    const { runtime, labs, stateDir } = setup();
+    labs.labsList.push(
+      labSummary('lab-scoped0001', 'scope-lab', 'running', [{ host: 'web', ports: [8080, 9000] }]),
+    );
+    const lab = await runtime.startLab('scope-lab');
+    const overlay = readFileSync(join(stateDir, 'labs', lab.id, 'overlay.json'), 'utf8');
+    expect(overlay).toContain('"lurad-scope"');
+    expect(overlay).toContain('web: ports 8080, 9000');
   });
 
   it('reuses a running lab of the same exercise', async () => {
