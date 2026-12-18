@@ -106,6 +106,7 @@ export async function startHost(options: StartHostOptions): Promise<RunningHost>
         lab: modulePath('@lurad/plugins/lab'),
         bridge: modulePath('@lurad/plugins/bridge'),
         instructions: modulePath('@lurad/plugins/instructions'),
+        prompt: modulePath('@lurad/plugins/prompt'),
       },
       log,
       ...options.runtime,

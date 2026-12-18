@@ -126,5 +126,10 @@ describe('Lurad instruction loading', () => {
     expect(system).toContain(LURAD_MARK);
     // AGENTS.md goes into the prompt first; LURAD.md after it, so the stronger file speaks last.
     expect(system.indexOf(AGENTS_MARK)).toBeLessThan(system.indexOf(LURAD_MARK));
+
+    // Lurad's own persona replaces dsh's default, and sits before the instruction files.
+    expect(system).toContain('You are Lurad');
+    expect(system).not.toContain('helpful software engineer assistant');
+    expect(system.indexOf('You are Lurad')).toBeLessThan(system.indexOf(AGENTS_MARK));
   });
 });

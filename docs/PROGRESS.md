@@ -22,7 +22,8 @@ baseline (decision 0008). Phase 2's gate passed on 2026-12-17 (below); Phase 1's
 | The `@lurad/evals` runner                                  | Done; drives the Host socket, scores checks, writes results and a gate |
 | dsh baseline arm (`LURAD_AGENT_PROFILE=dsh-baseline`)      | Done; verified end to end in `host-baseline.docker.test.ts`           |
 | Instruction-file loading (`AGENTS.md`/`LURAD.md` from the lab) | Done: [decision 0009](decisions/0009-lurad-instruction-loader.md); verified in `host-instructions.docker.test.ts` |
-| Agent features: toolset, prompts, compression slider, scope, Learn mode | Next (measured against the baseline)                     |
+| Lurad prompts and context order (`@lurad/prompts`, `lurad-prompt`) | Done; Lurad persona + named sections replace dsh's default, verified end to end |
+| Agent features: toolset, compression slider, scope, Learn mode | Next (measured against the baseline)                          |
 | Gate run (needs Moe's spend OK: ~$5 per full run)          | After the features                                                     |
 
 ### Phase 2 status (passed 2026-12-17)

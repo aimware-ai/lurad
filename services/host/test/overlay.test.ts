@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { AgentProfile } from '../src/config.js';
 import { ATTACK_BOX_NODE, buildOverlay } from '../src/overlay.js';
 
+const PROMPT_SECTIONS = [
+  { name: 'lurad:identity', order: 0, text: 'You are Lurad.' },
+  { name: 'lurad:safety', order: 20, text: 'Everything runs in the lab.' },
+];
+
 const make = (profile: AgentProfile, instructions?: string) =>
   buildOverlay({
     profile,
@@ -20,12 +25,16 @@ const make = (profile: AgentProfile, instructions?: string) =>
     labPlugin: 'C:\\repo\\packages\\plugins\\dist\\lab.js',
     bridgePlugin: '/repo/packages/plugins/dist/bridge.js',
     instructionsPlugin: 'C:\\repo\\packages\\plugins\\dist\\instructions.js',
+    promptPlugin: '/repo/packages/plugins/dist/prompt.js',
+    promptSections: PROMPT_SECTIONS,
     ...(instructions !== undefined ? { instructions } : {}),
   });
 
 const overlay = make('lurad');
 const inserted = overlay.flatMap((entry) => ('insert' in entry ? entry.insert : []));
 const byId = (id: string) => inserted.find((entry) => entry.id === id);
+const topConfig = (id: string) =>
+  overlay.find((entry) => 'id' in entry && entry.id === id && 'config' in entry);
 
 const withInstructions = make('lurad', 'AGENTS rules\n\nLURAD rules').flatMap((entry) =>
   'insert' in entry ? entry.insert : [],
@@ -101,5 +110,27 @@ describe('buildOverlay', () => {
     // Both profiles keep the same lab-safety transport.
     expect(baselineById('exec-host-ssh')?.config).toEqual(byId('exec-host-ssh')?.config);
     expect(baselineById('lurad-bridge')).toEqual(byId('lurad-bridge'));
+  });
+
+  it("registers Lurad's prompt sections and blanks dsh's default persona for Lurad", () => {
+    expect(byId('lurad-prompt')).toEqual({
+      id: 'lurad-prompt',
+      name: '/repo/packages/plugins/dist/prompt.js',
+      config: { sections: PROMPT_SECTIONS },
+    });
+    expect(topConfig('system-prompt')).toEqual({
+      id: 'system-prompt',
+      config: { personaPrefix: '' },
+    });
+    // The prompt sits before instruction files and the lab-binding plugin.
+    const ids = inserted.map((entry) => entry.id);
+    expect(ids.indexOf('lurad-prompt')).toBeLessThan(ids.indexOf('lurad-lab'));
+  });
+
+  it('leaves dsh its own persona for the baseline (no lurad-prompt, no persona patch)', () => {
+    expect(baselineInserts.some((entry) => entry.id === 'lurad-prompt')).toBe(false);
+    expect(
+      make('dsh-baseline').some((entry) => 'id' in entry && entry.id === 'system-prompt'),
+    ).toBe(false);
   });
 });

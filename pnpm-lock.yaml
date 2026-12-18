@@ -304,6 +304,18 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5))
 
+  packages/prompts:
+    devDependencies:
+      '@types/node':
+        specifier: 24.19.5
+        version: 24.19.5
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5))
+
   packages/protocol:
     devDependencies:
       '@types/node':
@@ -395,6 +407,9 @@ importers:
       '@lurad/plugins':
         specifier: workspace:*
         version: link:../../packages/plugins
+      '@lurad/prompts':
+        specifier: workspace:*
+        version: link:../../packages/prompts
       '@lurad/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol

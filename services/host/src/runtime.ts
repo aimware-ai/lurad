@@ -11,6 +11,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { Logger } from '@lurad/log';
+import { luradPrompt } from '@lurad/prompts';
 import type {
   AgentEvent,
   ExerciseSummary,
@@ -68,11 +69,12 @@ export interface HostRuntimeOptions {
   >;
   readonly labs: LabControllerClient;
   readonly gateway: { readonly baseUrl: string; readonly token: string };
-  /** Absolute paths of the built `lurad-lab`, `lurad-bridge` and `lurad-instructions` plugins. */
+  /** Absolute paths of the built Lurad plugins the overlay references. */
   readonly plugins: {
     readonly lab: string;
     readonly bridge: string;
     readonly instructions: string;
+    readonly prompt: string;
   };
   readonly log: Logger;
   readonly startAgent?: (options: DshStartOptions) => Promise<AgentProcess>;
@@ -280,6 +282,9 @@ export class HostRuntime {
       labPlugin: this.#options.plugins.lab,
       bridgePlugin: this.#options.plugins.bridge,
       instructionsPlugin: this.#options.plugins.instructions,
+      promptPlugin: this.#options.plugins.prompt,
+      // Lurad's own system prompt; the baseline keeps dsh's persona (buildOverlay ignores it there).
+      promptSections: luradPrompt(config.model).sections,
       ...(instructions !== undefined ? { instructions } : {}),
     });
     await writeFile(overlayFile, `${JSON.stringify(overlay, null, 2)}\n`, { mode: 0o600 });

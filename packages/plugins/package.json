@@ -17,6 +17,10 @@
     "./lab": {
       "types": "./dist/lab.d.ts",
       "default": "./dist/lab.js"
+    },
+    "./prompt": {
+      "types": "./dist/prompt.d.ts",
+      "default": "./dist/prompt.js"
     }
   },
   "files": [

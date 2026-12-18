@@ -19,10 +19,11 @@
  * - `dsh-baseline` (the Phase 3 eval baseline, decision 0008) keeps dsh's own host-aware
  *   `agent-instructions` (`AGENTS.md`/`CLAUDE.md`) and gets none of Lurad's prompts, tools or
  *   context handling.
- * - `lurad` is the Host as shipped: dsh's loader reads the agent's local working directory, which
- *   in Lurad is not the lab (decision 0005), so instead the Host reads `AGENTS.md` then `LURAD.md`
- *   from the lab itself and injects the merged text through `lurad-instructions` (LURAD.md wins).
- *   Lurad's other Phase 3 features layer onto the base here.
+ * - `lurad` is the Host as shipped: it replaces dsh's default persona with Lurad's own named
+ *   system-prompt sections (`lurad-prompt`, text from `@lurad/prompts`); dsh's loader reads the
+ *   agent's local working directory, which in Lurad is not the lab (decision 0005), so instead the
+ *   Host reads `AGENTS.md` then `LURAD.md` from the lab itself and injects the merged text through
+ *   `lurad-instructions` (LURAD.md wins). Lurad's other Phase 3 features layer onto the base here.
  *
  * sdk-minimal carries no web tools, so neither profile can reach the internet from the lab.
  *
@@ -47,11 +48,22 @@ export interface OverlayOptions {
   readonly labPlugin: string;
   readonly bridgePlugin: string;
   readonly instructionsPlugin: string;
+  readonly promptPlugin: string;
   /**
    * The merged `AGENTS.md`/`LURAD.md` text the Host read from the lab, for the `lurad` profile.
    * Omitted when no instruction file is present; the baseline ignores it.
    */
   readonly instructions?: string;
+  /**
+   * Lurad's own system-prompt sections (from `@lurad/prompts`), for the `lurad` profile. When set,
+   * the overlay blanks dsh's default persona and registers these through `lurad-prompt`. The
+   * baseline ignores it and keeps dsh's persona.
+   */
+  readonly promptSections?: readonly {
+    readonly name: string;
+    readonly order: number;
+    readonly text: string;
+  }[];
   /** Node inside the attack box; pinned so dsh never tries to download one into an offline lab. */
   readonly labNode?: string;
 }
@@ -121,6 +133,16 @@ export function buildOverlay(options: OverlayOptions): OverlayEntry[] {
     { id: 'tool-exec-host', name: '@deepseek-ai/dsh-tool-exec-host' },
   ];
 
+  // Lurad replaces dsh's persona with its own named sections (lurad-prompt); the baseline keeps
+  // dsh's persona. The persona blanking itself is a top-level config patch, applied below.
+  if (options.profile === 'lurad' && options.promptSections !== undefined) {
+    inserts.push({
+      id: 'lurad-prompt',
+      name: slash(options.promptPlugin),
+      config: { sections: options.promptSections },
+    });
+  }
+
   // The baseline keeps dsh's own loader. Lurad injects the text the Host read from the lab through
   // lurad-instructions; when no instruction file is present the Host omits it and nothing is added.
   if (options.profile === 'dsh-baseline') {
@@ -146,12 +168,18 @@ export function buildOverlay(options: OverlayOptions): OverlayEntry[] {
     },
   );
 
-  return [
+  const entries: OverlayEntry[] = [
     { id: 'persistent-bash', disabled: true },
     { id: 'persistent-pwsh', disabled: true },
     { id: 'terminal-bash', disabled: true },
     { id: 'terminal-pwsh', disabled: true },
     { id: 'tool-fs', config: { read: true, readImage: false, write: true, edit: true } },
-    { insert: inserts },
   ];
+  // Lurad owns the persona through lurad-prompt, so blank dsh's default prefix; the baseline keeps
+  // it ("You are a helpful software engineer assistant.").
+  if (options.profile === 'lurad' && options.promptSections !== undefined) {
+    entries.push({ id: 'system-prompt', config: { personaPrefix: '' } });
+  }
+  entries.push({ insert: inserts });
+  return entries;
 }
