@@ -60,11 +60,18 @@ function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
+/** The candidate file paths this read inspects, widest (home) to nearest (workspace). */
+function candidatePaths(): number {
+  return INSTRUCTION_CANDIDATES.length * 2;
+}
+
 /**
  * Build the remote shell script that prints each present candidate file, preceded by a
  * `nonce path` marker line. The nonce is random per read, so no file's content can forge a marker.
+ * Each file is read with `head -c` so a huge (or hostile) file cannot flood the Host: a file over
+ * the cap is cut remotely, and `composeInstructions` applies the real cap to the merge anyway.
  */
-function buildScript(workdir: string, nonce: string): string {
+function buildScript(workdir: string, nonce: string, perFileBytes: number): string {
   const quotedDir = shellQuote(workdir);
   const targets = [
     ...INSTRUCTION_CANDIDATES.map((name) => `"$HOME/${name}"`),
@@ -73,7 +80,8 @@ function buildScript(workdir: string, nonce: string): string {
   // printf a leading newline + marker so even the first file is delimited the same way.
   return (
     `for f in ${targets}; do ` +
-    `if [ -f "$f" ]; then printf '\\n%s %s\\n' ${shellQuote(nonce)} "$f"; cat -- "$f"; fi; ` +
+    `if [ -f "$f" ]; then printf '\\n%s %s\\n' ${shellQuote(nonce)} "$f"; ` +
+    `head -c ${String(perFileBytes)} -- "$f"; fi; ` +
     `done`
   );
 }
@@ -118,12 +126,21 @@ export function composeInstructions(
   return `${cut}\n\n[Lurad: instruction files truncated at ${String(maxBytes)} bytes.]`;
 }
 
-/** Spawn `ssh` to run `script` on the lab and resolve with its stdout. */
+/** Cap on buffered stderr, so a chatty or hostile remote cannot flood the Host through it. */
+const STDERR_LIMIT = 64 * 1024;
+
+/**
+ * Spawn `ssh` to run `script` on the lab and resolve with its stdout. Both streams are bounded:
+ * stdout at `stdoutLimit` (the remote already caps each file, so legitimate output stays under it)
+ * and stderr at a fixed ceiling. Passing either limit kills the child and rejects, so a file that
+ * ignores the remote cap cannot exhaust the Host's memory.
+ */
 function sshRun(
   ssh: string,
   configFile: string,
   script: string,
   timeoutMs: number,
+  stdoutLimit: number,
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn(ssh, ['-F', configFile, '-T', LAB_HOST_ALIAS, script], {
@@ -132,23 +149,44 @@ function sshRun(
     });
     let out = '';
     let err = '';
+    let settled = false;
+    const finish = (run: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      run();
+    };
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
-      reject(new Error(`reading lab instructions timed out after ${String(timeoutMs)}ms`));
+      finish(() => {
+        reject(new Error(`reading lab instructions timed out after ${String(timeoutMs)}ms`));
+      });
     }, timeoutMs);
     timer.unref();
     child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => (out += chunk));
+    child.stdout.on('data', (chunk: string) => {
+      out += chunk;
+      if (out.length > stdoutLimit) {
+        child.kill('SIGKILL');
+        finish(() => {
+          reject(new Error(`lab instruction output exceeded ${String(stdoutLimit)} bytes`));
+        });
+      }
+    });
     child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (chunk: string) => (err += chunk));
+    child.stderr.on('data', (chunk: string) => {
+      if (err.length < STDERR_LIMIT) err += chunk.slice(0, STDERR_LIMIT - err.length);
+    });
     child.on('error', (error) => {
-      clearTimeout(timer);
-      reject(error);
+      finish(() => {
+        reject(error);
+      });
     });
     child.on('close', (code) => {
-      clearTimeout(timer);
-      if (code === 0) resolve(out);
-      else reject(new Error(`ssh exited with code ${String(code)}: ${err.trim()}`));
+      finish(() => {
+        if (code === 0) resolve(out);
+        else reject(new Error(`ssh exited with code ${String(code)}: ${err.trim()}`));
+      });
     });
   });
 }
@@ -163,11 +201,15 @@ export async function readLabInstructions(
 ): Promise<string | undefined> {
   const maxBytes = options.maxBytes ?? INSTRUCTION_MAX_BYTES;
   const nonce = randomBytes(12).toString('hex');
-  const script = buildScript(options.workdir, nonce);
+  // Read at most the cap plus one byte per file: enough to fill and detect an over-cap merge,
+  // bounded so no single file can flood the Host. Allow headroom for the per-file marker lines.
+  const perFileBytes = maxBytes + 1;
+  const stdoutLimit = candidatePaths() * (perFileBytes + 1024);
+  const script = buildScript(options.workdir, nonce, perFileBytes);
   const run =
     options.run ??
     ((command: string) =>
-      sshRun(options.ssh, options.configFile, command, options.timeoutMs ?? 20_000));
+      sshRun(options.ssh, options.configFile, command, options.timeoutMs ?? 20_000, stdoutLimit));
   const stdout = await run(script);
   const sources = parseInstructionStream(stdout, nonce);
   return composeInstructions(sources, maxBytes, options.log);

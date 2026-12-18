@@ -92,6 +92,9 @@ describe('readLabInstructions', () => {
     // Reads $HOME and the workspace, each AGENTS.md then LURAD.md.
     expect(script).toContain('"$HOME/AGENTS.md"');
     expect(script).toContain("'/home/student/work'/LURAD.md");
+    // Each file is bounded with head -c so an oversized file cannot flood the Host.
+    expect(script).toContain('head -c ');
+    expect(script).not.toContain('cat -- ');
     expect(text).toContain('save findings as JSON');
     expect(text).toContain('Classification: TRAINING');
     expect(text?.indexOf('save findings')).toBeLessThan(text?.indexOf('Classification') ?? -1);
