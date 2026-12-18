@@ -10,6 +10,10 @@
       "types": "./dist/bridge.d.ts",
       "default": "./dist/bridge.js"
     },
+    "./instructions": {
+      "types": "./dist/instructions.d.ts",
+      "default": "./dist/instructions.js"
+    },
     "./lab": {
       "types": "./dist/lab.d.ts",
       "default": "./dist/lab.js"

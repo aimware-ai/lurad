@@ -27,6 +27,7 @@ import { DshProcess } from './dsh.js';
 import type { DshStartOptions } from './dsh.js';
 import { LabApiError } from './lab-client.js';
 import type { LabControllerClient } from './lab-client.js';
+import { readLabInstructions } from './instructions.js';
 import { buildOverlay } from './overlay.js';
 import { removeLabSshFiles, writeLabSshFiles } from './ssh-files.js';
 import type { LabSshFiles } from './ssh-files.js';
@@ -67,10 +68,18 @@ export interface HostRuntimeOptions {
   >;
   readonly labs: LabControllerClient;
   readonly gateway: { readonly baseUrl: string; readonly token: string };
-  /** Absolute paths of the built `lurad-lab` and `lurad-bridge` plugins. */
-  readonly plugins: { readonly lab: string; readonly bridge: string };
+  /** Absolute paths of the built `lurad-lab`, `lurad-bridge` and `lurad-instructions` plugins. */
+  readonly plugins: {
+    readonly lab: string;
+    readonly bridge: string;
+    readonly instructions: string;
+  };
   readonly log: Logger;
   readonly startAgent?: (options: DshStartOptions) => Promise<AgentProcess>;
+  /** Test seam for reading the lab's instruction files; defaults to {@link readLabInstructions}. */
+  readonly readInstructions?: (
+    options: Parameters<typeof readLabInstructions>[0],
+  ) => Promise<string | undefined>;
   readonly openTerminal?: (
     access: LabAccess,
     size: TerminalSize,
@@ -241,6 +250,26 @@ export class HostRuntime {
     await mkdir(localCwd, { recursive: true, mode: 0o700 });
     await mkdir(dshHome, { recursive: true, mode: 0o700 });
     const overlayFile = join(lab.ssh.dir, 'overlay.json');
+    // The Lurad profile reads the lab's instruction files over the lab SSH and injects the merged
+    // text; the baseline keeps dsh's own loader (see overlay.ts). A read failure must not block the
+    // agent — the student still gets a working lab, just without its instruction files loaded.
+    let instructions: string | undefined;
+    if (config.agentProfile === 'lurad') {
+      const read = this.#options.readInstructions ?? readLabInstructions;
+      try {
+        instructions = await read({
+          ssh: config.ssh,
+          configFile: lab.ssh.configFile,
+          workdir: lab.access.workdir,
+          log: this.#log.child({ component: 'instructions', labId: lab.summary.id }),
+        });
+      } catch (error) {
+        this.#log.warn('could not read the lab instruction files', {
+          labId: lab.summary.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
     const overlay = buildOverlay({
       profile: config.agentProfile,
       ssh: lab.ssh,
@@ -250,6 +279,8 @@ export class HostRuntime {
       sshKeygenCommand: config.sshKeygen,
       labPlugin: this.#options.plugins.lab,
       bridgePlugin: this.#options.plugins.bridge,
+      instructionsPlugin: this.#options.plugins.instructions,
+      ...(instructions !== undefined ? { instructions } : {}),
     });
     await writeFile(overlayFile, `${JSON.stringify(overlay, null, 2)}\n`, { mode: 0o600 });
 

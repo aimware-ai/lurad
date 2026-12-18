@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentProfile } from '../src/config.js';
 import { ATTACK_BOX_NODE, buildOverlay } from '../src/overlay.js';
 
-const make = (profile: AgentProfile) =>
+const make = (profile: AgentProfile, instructions?: string) =>
   buildOverlay({
     profile,
     ssh: {
@@ -19,11 +19,17 @@ const make = (profile: AgentProfile) =>
     sshKeygenCommand: 'ssh-keygen',
     labPlugin: 'C:\\repo\\packages\\plugins\\dist\\lab.js',
     bridgePlugin: '/repo/packages/plugins/dist/bridge.js',
+    instructionsPlugin: 'C:\\repo\\packages\\plugins\\dist\\instructions.js',
+    ...(instructions !== undefined ? { instructions } : {}),
   });
 
 const overlay = make('lurad');
 const inserted = overlay.flatMap((entry) => ('insert' in entry ? entry.insert : []));
 const byId = (id: string) => inserted.find((entry) => entry.id === id);
+
+const withInstructions = make('lurad', 'AGENTS rules\n\nLURAD rules').flatMap((entry) =>
+  'insert' in entry ? entry.insert : [],
+);
 
 const baselineInserts = make('dsh-baseline').flatMap((entry) =>
   'insert' in entry ? entry.insert : [],
@@ -67,19 +73,31 @@ describe('buildOverlay', () => {
     expect(JSON.parse(JSON.stringify(overlay))).toEqual(overlay);
   });
 
-  it('gives the Lurad profile no stock dsh instruction loader', () => {
+  it('injects the Host-read instruction text for Lurad through lurad-instructions', () => {
+    const entry = withInstructions.find((item) => item.id === 'lurad-instructions');
+    expect(entry).toEqual({
+      id: 'lurad-instructions',
+      name: 'C:/repo/packages/plugins/dist/instructions.js',
+      config: { text: 'AGENTS rules\n\nLURAD rules' },
+    });
+    const ids = withInstructions.map((item) => item.id);
+    expect(ids.indexOf('lurad-instructions')).toBeLessThan(ids.indexOf('lurad-lab'));
+    // Lurad never loads dsh's own instruction plugin.
+    expect(withInstructions.some((item) => item.id === 'agent-instructions')).toBe(false);
+  });
+
+  it('adds no instruction plugin for Lurad when the lab has no instruction files', () => {
+    expect(byId('lurad-instructions')).toBeUndefined();
     expect(byId('agent-instructions')).toBeUndefined();
   });
 
-  it('gives the baseline dsh its own AGENTS.md/CLAUDE.md loader, before the lab plugins', () => {
+  it('gives the baseline dsh its own AGENTS.md/CLAUDE.md loader instead', () => {
     const baselineById = (id: string) => baselineInserts.find((entry) => entry.id === id);
     expect(baselineById('agent-instructions')).toEqual({
       id: 'agent-instructions',
       name: '@deepseek-ai/dsh-agent-instructions',
       config: { maxBytes: 65_536 },
     });
-    const ids = baselineInserts.map((entry) => entry.id);
-    expect(ids.indexOf('agent-instructions')).toBeLessThan(ids.indexOf('lurad-lab'));
     // Both profiles keep the same lab-safety transport.
     expect(baselineById('exec-host-ssh')?.config).toEqual(byId('exec-host-ssh')?.config);
     expect(baselineById('lurad-bridge')).toEqual(byId('lurad-bridge'));

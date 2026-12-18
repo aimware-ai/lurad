@@ -39,10 +39,11 @@ async function setup() {
     },
     labs: labs.asClient(),
     gateway: { baseUrl: 'http://127.0.0.1:1/anthropic', token: 'g'.repeat(40) },
-    plugins: { lab: '/lab.js', bridge: '/bridge.js' },
+    plugins: { lab: '/lab.js', bridge: '/bridge.js', instructions: '/instructions.js' },
     log,
     startAgent: agents.start,
     openTerminal: terminals.open,
+    readInstructions: () => Promise.resolve(undefined),
   });
   const server = await startHostServer({ token: TOKEN, runtime, log });
   cleanup.push(

@@ -13,12 +13,16 @@
  * - host switching stays off (`tool-exec-host` default), so the model cannot move off the lab.
  *
  * This base is shared by both agent profiles, so the transport the Host and the eval runner drive
- * is identical for each. The profile then decides what sits on top:
+ * is identical for each. The profile decides how instruction files are loaded and what else sits
+ * on top:
  *
- * - `dsh-baseline` (the Phase 3 eval baseline, decision 0008) adds only dsh's stock
- *   `agent-instructions`, so plain dsh loads `AGENTS.md`/`CLAUDE.md` from the lab the way it
- *   normally would. It gets none of Lurad's own prompts, tools or context handling.
- * - `lurad` is the Host as shipped; Lurad's Phase 3 features layer onto the base here.
+ * - `dsh-baseline` (the Phase 3 eval baseline, decision 0008) keeps dsh's own host-aware
+ *   `agent-instructions` (`AGENTS.md`/`CLAUDE.md`) and gets none of Lurad's prompts, tools or
+ *   context handling.
+ * - `lurad` is the Host as shipped: dsh's loader reads the agent's local working directory, which
+ *   in Lurad is not the lab (decision 0005), so instead the Host reads `AGENTS.md` then `LURAD.md`
+ *   from the lab itself and injects the merged text through `lurad-instructions` (LURAD.md wins).
+ *   Lurad's other Phase 3 features layer onto the base here.
  *
  * sdk-minimal carries no web tools, so neither profile can reach the internet from the lab.
  *
@@ -42,14 +46,30 @@ export interface OverlayOptions {
   /** Absolute paths of the built Lurad plugins. */
   readonly labPlugin: string;
   readonly bridgePlugin: string;
+  readonly instructionsPlugin: string;
+  /**
+   * The merged `AGENTS.md`/`LURAD.md` text the Host read from the lab, for the `lurad` profile.
+   * Omitted when no instruction file is present; the baseline ignores it.
+   */
+  readonly instructions?: string;
   /** Node inside the attack box; pinned so dsh never tries to download one into an offline lab. */
   readonly labNode?: string;
 }
 
-/** dsh's stock instruction-file loader (AGENTS.md/CLAUDE.md), added only for the baseline. */
+/**
+ * The baseline's instruction loader: dsh's own host-aware `agent-instructions` with its default
+ * candidates (`AGENTS.md`/`CLAUDE.md`) and a 64 KiB cap. This is plain dsh's behaviour; the
+ * `lurad` profile replaces it with `lurad-instructions` fed by the Host's own lab read.
+ */
 const AGENT_INSTRUCTIONS = '@deepseek-ai/dsh-agent-instructions';
-/** dsh-base's own per-chain byte cap for instruction files; the plugin requires it. */
-const AGENT_INSTRUCTIONS_MAX_BYTES = 65_536;
+
+function baselineInstructions(): {
+  readonly id: string;
+  readonly name: string;
+  readonly config: Readonly<Record<string, unknown>>;
+} {
+  return { id: 'agent-instructions', name: AGENT_INSTRUCTIONS, config: { maxBytes: 65_536 } };
+}
 
 /** The attack-box image's Node (labs/images/attack-box). */
 export const ATTACK_BOX_NODE = '/usr/local/bin/node';
@@ -101,14 +121,15 @@ export function buildOverlay(options: OverlayOptions): OverlayEntry[] {
     { id: 'tool-exec-host', name: '@deepseek-ai/dsh-tool-exec-host' },
   ];
 
-  // The baseline runs plain dsh, so it gets dsh's own instruction-file loading. `lurad-lab` pins
-  // the session to the lab, so this reads AGENTS.md/CLAUDE.md from the lab workspace. The Lurad
-  // profile adds its own instruction loader (LURAD.md and AGENTS.md) instead, so it is not here.
+  // The baseline keeps dsh's own loader. Lurad injects the text the Host read from the lab through
+  // lurad-instructions; when no instruction file is present the Host omits it and nothing is added.
   if (options.profile === 'dsh-baseline') {
+    inserts.push(baselineInstructions());
+  } else if (options.instructions !== undefined) {
     inserts.push({
-      id: 'agent-instructions',
-      name: AGENT_INSTRUCTIONS,
-      config: { maxBytes: AGENT_INSTRUCTIONS_MAX_BYTES },
+      id: 'lurad-instructions',
+      name: slash(options.instructionsPlugin),
+      config: { text: options.instructions },
     });
   }
 

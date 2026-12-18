@@ -29,10 +29,11 @@ function setup() {
     },
     labs: labs.asClient(),
     gateway: { baseUrl: 'http://127.0.0.1:1/anthropic', token: 'g'.repeat(40) },
-    plugins: { lab: '/plugins/lab.js', bridge: '/plugins/bridge.js' },
+    plugins: { lab: '/plugins/lab.js', bridge: '/plugins/bridge.js', instructions: '/plugins/instructions.js' },
     log,
     startAgent: agents.start,
     openTerminal: terminals.open,
+    readInstructions: () => Promise.resolve(undefined),
   });
   const messages: HostMessage[] = [];
   runtime.subscribe((message) => messages.push(message));
