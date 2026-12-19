@@ -5,8 +5,14 @@ name and judges the resolved addresses, not the name, so a name that points at t
 Docker host, a lab target or the college network is denied even when it looks public. This is the
 rule that keeps web tools from ever reaching lab targets (LURAD.md, "Safety by design").
 
-Standard-library only on purpose (decision 0014): ``ipaddress`` for the range checks, ``socket``
-for the default resolver, ``urllib.parse`` for the URL.
+The host is canonicalised to its IDNA/ASCII form before anything else, and that same form is used
+both for policy matching and for the resolver, so there is no gap between the name we judge and
+the name we would fetch. Addresses are judged with an allow-only-global rule backed by explicit
+special-range checks (so multicast, NAT64 and future special ranges are all denied).
+
+Standard-library only on purpose (decision 0014): ``ipaddress`` for the range checks, the
+``idna`` codec for host canonicalisation, ``socket`` for the default resolver, ``urllib.parse``
+for the URL.
 """
 
 from __future__ import annotations
@@ -29,6 +35,14 @@ _ALLOWED_SCHEMES = frozenset({"http", "https"})
 # included it across Python versions.
 _CGNAT = ipaddress.ip_network("100.64.0.0/10")
 
+# NAT64 translation prefixes (RFC 6052 well-known, RFC 8215 local-use). They report as global
+# unicast but translate to an embedded IPv4 that can be private or loopback, so deny them outright
+# — Mirsad never reaches a public site through NAT64, only by the site's own global address.
+_NAT64 = (
+    ipaddress.ip_network("64:ff9b::/96"),
+    ipaddress.ip_network("64:ff9b:1::/48"),
+)
+
 
 @dataclass(frozen=True, slots=True)
 class Verdict:
@@ -49,19 +63,42 @@ def default_resolver(host: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(info[4][0] for info in infos))
 
 
-def _normalise_host(host: str) -> str:
-    return host.lower().rstrip(".")
+def _canonical_host(host: str) -> str | None:
+    """Canonical ASCII form of a host: IDNA/punycode, lower-cased, trailing dots stripped.
+
+    Using the same form for policy matching and for the resolver closes any parser differential
+    between the name we judge and the name we would fetch. ``None`` means the host is malformed
+    (empty, whitespace, or not IDNA-encodable) and the URL must be denied. IP literals pass
+    through unchanged apart from lower-casing.
+    """
+    stripped = host.rstrip(".")
+    if not stripped or any(ch.isspace() for ch in stripped):
+        return None
+    try:
+        ascii_host = stripped.encode("idna").decode("ascii")
+    except (UnicodeError, ValueError):
+        return None
+    # The idna codec leaves already-ASCII labels in their original case; lower-case here so the
+    # match and the resolver see one form.
+    return ascii_host.lower()
+
+
+def _canonicalise_patterns(patterns: Iterable[str]) -> tuple[str, ...]:
+    """Canonicalise configured host patterns, dropping any that are blank or not encodable.
+
+    Dropping a bad pattern is safe: a blocked pattern that cannot be canonicalised could never
+    match a canonical request host anyway, and dropping from an allowlist only tightens it.
+    """
+    return tuple(canon for raw in patterns if (canon := _canonical_host(raw)) is not None)
 
 
 def _host_matches(host: str, patterns: Iterable[str]) -> bool:
-    """True if ``host`` equals a pattern or is a sub-domain of one.
+    """True if canonical ``host`` equals a canonical pattern or is a sub-domain of one.
 
     ``example.com`` matches ``example.com`` and ``docs.example.com`` but not ``notexample.com``.
+    Patterns are canonicalised once at construction, so both sides are already ASCII and lower.
     """
-    for raw in patterns:
-        pattern = _normalise_host(raw)
-        if not pattern:
-            continue
+    for pattern in patterns:
         if host == pattern or host.endswith(f".{pattern}"):
             return True
     return False
@@ -89,7 +126,12 @@ def _unwrap(
 
 
 def _is_blocked_range(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    """True for any address that must never be reachable from a web tool."""
+    """True for any address that must never be reachable from a web tool.
+
+    Allow-only-global is the backstop (``not ip.is_global``); the explicit checks name the ranges
+    that are globally routable yet unsafe (multicast, NAT64) or that older Python versions have
+    not always classified (CGNAT).
+    """
     return (
         ip.is_private
         or ip.is_loopback
@@ -97,7 +139,9 @@ def _is_blocked_range(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool
         or ip.is_multicast
         or ip.is_reserved
         or ip.is_unspecified
+        or not ip.is_global
         or (isinstance(ip, ipaddress.IPv4Address) and ip in _CGNAT)
+        or (isinstance(ip, ipaddress.IPv6Address) and any(ip in net for net in _NAT64))
     )
 
 
@@ -117,8 +161,8 @@ class AddressGuard:
         self._blocked_networks = tuple(
             ipaddress.ip_network(cidr, strict=False) for cidr in blocked_cidrs
         )
-        self._blocked_hosts = tuple(_normalise_host(h) for h in blocked_hosts if h.strip())
-        self._allowed_hosts = tuple(_normalise_host(h) for h in allowed_hosts if h.strip())
+        self._blocked_hosts = _canonicalise_patterns(blocked_hosts)
+        self._allowed_hosts = _canonicalise_patterns(allowed_hosts)
         self._resolve: Resolver = resolver if resolver is not None else default_resolver
 
     @classmethod
@@ -149,7 +193,9 @@ class AddressGuard:
             return Verdict(False, "credentials-in-url", "", ())
         if not raw_host:
             return Verdict(False, "no-host", "", ())
-        host = _normalise_host(raw_host)
+        host = _canonical_host(raw_host)
+        if host is None:
+            return Verdict(False, "invalid-host", "", ())
 
         # Course policy first: an explicit block always denies; a non-empty allowlist means the
         # host must match it. Block wins over allow.

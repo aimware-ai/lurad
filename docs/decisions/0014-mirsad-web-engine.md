@@ -65,13 +65,23 @@ comes first because the gate and the non-negotiables both rest on it.
 
 - **Scheme:** only `http` and `https`. Everything else (`file`, `ftp`, `data`, `gopher`, …) is
   denied. URL credentials (`user:pass@`) are denied.
+- **Canonicalise the host first.** The host is converted to its IDNA/ASCII form (punycode),
+  lower-cased and stripped of trailing dots, and a host that cannot be encoded is denied
+  (`invalid-host`). The configured allow/block patterns are canonicalised the same way. The one
+  canonical form is used for both policy matching and the resolver, so there is no gap between the
+  name the guard judges and the name that would be fetched (an IDNA parser-differential bypass).
 - **Resolve first, then judge the addresses, not the name.** The host is resolved to every A and
   AAAA address; the request is denied if **any** resolved address falls in a blocked range, which
-  defeats a name that points partly inside. IPv4-mapped IPv6 (`::ffff:a.b.c.d`) is unwrapped and
-  the embedded v4 re-checked. Literal-IP hosts are judged directly.
-- **Always-blocked ranges:** loopback, private (RFC 1918 and unique-local `fc00::/7`), link-local
-  (`169.254/16`, `fe80::/10`), carrier-grade NAT (`100.64/10`), unspecified, multicast and
-  reserved. These cover the laptop, the Docker host and the lab's `internal` networks.
+  defeats a name that points partly inside. IPv4-mapped IPv6 (`::ffff:a.b.c.d`) and 6to4
+  (`2002::/16`) are unwrapped and the embedded v4 re-checked. Literal-IP hosts are judged directly.
+- **Allow only globally-routable addresses, with explicit special-range checks.** An address is
+  denied unless it is global unicast (`ip.is_global`), which is the safe default for an egress
+  guard. On top of that, loopback, private (RFC 1918 and unique-local `fc00::/7`), link-local
+  (`169.254/16`, `fe80::/10`), carrier-grade NAT (`100.64/10`), unspecified, multicast, reserved
+  and the NAT64 translation prefixes (`64:ff9b::/96`, `64:ff9b:1::/48`) are named explicitly —
+  because some of these (multicast, NAT64) report as global yet must never be reached, and CGNAT
+  has not always been classified across Python versions. These cover the laptop, the Docker host
+  and the lab's `internal` networks.
 - **Course policy:** `blocked_cidrs` and `blocked_hosts` (the college and lab networks and any
   teacher blocks) always deny; a non-empty `allowed_hosts` becomes an allowlist (for Exam and
   offline modes) that the host must match. Block always wins over allow.

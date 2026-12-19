@@ -15,7 +15,7 @@ the address guard blocking every lab and college address on a test list. Phase 3
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | Architecture and build order                                        | Done: [decision 0014](decisions/0014-mirsad-web-engine.md)                           |
 | Config (`mirsad.toml` + `MIRSAD_` env overrides)                    | Done; `mirsad.config`, stdlib only, example in `services/mirsad/mirsad.example.toml` |
-| Address guard (SSRF guard: resolve then block)                      | Done; `mirsad.guard`, stdlib only, 55 Python tests (guard + config)                  |
+| Address guard (SSRF guard: resolve then block)                      | Done; `mirsad.guard`, stdlib only, 64 Python tests (guard + config)                  |
 | FastAPI service shell (`/mirsad/v1`, health, logging)               | Next                                                                                 |
 | Fast lane + Trafilatura extraction (`web_fetch`)                    | Not started                                                                          |
 | SearXNG container + `web_search`                                    | Not started                                                                          |
@@ -151,7 +151,7 @@ Phase 4 (Mirsad) is now in progress on `feat/phase4-mirsad`, built in increments
 Increment 1 is done: `mirsad.config` (`mirsad.toml` + `MIRSAD_` env overrides) and `mirsad.guard`,
 the address guard that resolves a host and blocks any resolved address on the laptop, the Docker
 host, a lab target or the college network — the rule that keeps web tools from reaching labs —
-both standard-library only with 55 Python tests. Next increment: the FastAPI service shell under
+both standard-library only with 64 Python tests. Next increment: the FastAPI service shell under
 `/mirsad/v1` (health, config, structured logging), which adds FastAPI, Uvicorn and Pydantic with
 their third-party notices.
 

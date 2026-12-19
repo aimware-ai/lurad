@@ -104,6 +104,31 @@ def test_ipv4_mapped_ipv6_loopback_is_unwrapped_and_blocked() -> None:
     assert g.check("http://mapped.test/").reason == "blocked-range"
 
 
+@pytest.mark.parametrize(
+    "address",
+    [
+        "64:ff9b::7f00:1",  # NAT64 well-known wrapping 127.0.0.1
+        "64:ff9b::a00:1",  # NAT64 well-known wrapping 10.0.0.1
+        "64:ff9b:1::a00:1",  # NAT64 local-use prefix
+    ],
+)
+def test_nat64_addresses_are_blocked(address: str) -> None:
+    # These report is_global=True but translate to an embedded (here private/loopback) IPv4.
+    g = AddressGuard(resolver=resolver_from({"nat64.test": [address]}))
+    assert g.check("http://nat64.test/").reason == "blocked-range"
+
+
+def test_6to4_wrapping_private_is_blocked() -> None:
+    g = AddressGuard(resolver=resolver_from({"sixtofour.test": ["2002:0a00:0001::1"]}))
+    assert g.check("http://sixtofour.test/").reason == "blocked-range"
+
+
+def test_non_global_reserved_range_blocked() -> None:
+    # 240.0.0.0/4 is reserved (class E) and not globally routable.
+    g = AddressGuard(resolver=resolver_from({"reserved.test": ["240.0.0.1"]}))
+    assert g.check("http://reserved.test/").reason == "blocked-range"
+
+
 def test_obfuscated_decimal_ip_blocked_via_resolved_address() -> None:
     # The host "2130706433" is not a literal IP; the system resolver turns it into 127.0.0.1,
     # which the per-address check then blocks. Modelled here with the injected resolver.
@@ -210,3 +235,33 @@ def test_default_resolver_reachable_for_literals_without_network() -> None:
 def test_host_is_lowercased_in_verdict() -> None:
     g = AddressGuard(resolver=resolver_from({"example.com": ["93.184.216.34"]}))
     assert g.check("https://EXAMPLE.com/").host == "example.com"
+
+
+def test_idn_host_canonicalised_to_punycode_in_verdict() -> None:
+    g = AddressGuard(resolver=resolver_from({"xn--bcher-kva.de": ["93.184.216.34"]}))
+    verdict = g.check("https://bücher.de/")
+    assert verdict.allowed is True
+    assert verdict.host == "xn--bcher-kva.de"
+
+
+def test_idn_blocked_host_matches_unicode_and_punycode_input() -> None:
+    # Policy written in Unicode must catch a Unicode request and its punycode form alike, because
+    # both canonicalise to the same ASCII name that the resolver would see.
+    g = AddressGuard(blocked_hosts=["münchen.de"], resolver=resolver_from({}))
+    assert g.check("http://MÜNCHEN.de/").reason == "blocked-host"
+    assert g.check("http://xn--mnchen-3ya.de/").reason == "blocked-host"
+
+
+def test_idn_allowlist() -> None:
+    g = AddressGuard(
+        allowed_hosts=["münchen.de"],
+        resolver=resolver_from(
+            {"xn--mnchen-3ya.de": ["93.184.216.34"], "other.example": ["93.184.216.34"]}
+        ),
+    )
+    assert g.check("https://münchen.de/").allowed is True
+    assert g.check("https://other.example/").reason == "not-in-allowlist"
+
+
+def test_invalid_host_denied() -> None:
+    assert guard().check("http://a..b/").reason == "invalid-host"
