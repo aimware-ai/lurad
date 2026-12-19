@@ -1,0 +1,25 @@
+# Example Mirsad configuration. Copy to mirsad.toml and point MIRSAD_CONFIG at it, or leave the
+# defaults and set MIRSAD_* environment variables. Every value here is also overridable by an
+# environment variable named MIRSAD_<SECTION>__<KEY> (lists are comma-separated). See
+# docs/decisions/0014-mirsad-web-engine.md.
+#
+# From increment 8, the course profile writes the [guard] lists per course; this file is only a
+# template and a safe local default.
+
+[service]
+# Where the FastAPI service binds. Keep it on loopback: only the Lurad Host calls Mirsad.
+host = "127.0.0.1"
+port = 8099
+
+[guard]
+# Networks that must never be reachable from a web tool, on top of the built-in blocks (loopback,
+# private, link-local, carrier-grade NAT, multicast, reserved). Put the college and lab networks
+# here. The built-in blocks already cover Docker's own private ranges.
+blocked_cidrs = []
+
+# Host names (and their sub-domains) that are always denied, e.g. lab target names.
+blocked_hosts = []
+
+# If non-empty, ONLY these hosts (and their sub-domains) are allowed — used for Exam mode and the
+# offline reference set. Leave empty to allow any public address that passes the range checks.
+allowed_hosts = []
