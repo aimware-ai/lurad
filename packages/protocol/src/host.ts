@@ -15,10 +15,28 @@ export const HOST_SOCKET_PATH = '/v1';
 export const EFFORTS = ['off', 'low', 'high', 'max'] as const;
 export type Effort = (typeof EFFORTS)[number];
 
+/**
+ * The working-window stops in tokens: 256K, 512K (default) and 768K. The student's slider picks one
+ * up to the course ceiling; the harness starts compressing near 80% of the chosen window (decision
+ * 0012). The stops rise in steps of 256K, as the blueprint fixes them.
+ */
+export const CONTEXT_WINDOWS = [262_144, 524_288, 786_432] as const;
+export type ContextWindow = (typeof CONTEXT_WINDOWS)[number];
+export const DEFAULT_CONTEXT_WINDOW: ContextWindow = 524_288;
+/** The largest stop; the default course ceiling when none is set. */
+export const MAX_CONTEXT_WINDOW: ContextWindow = 786_432;
+
+/** Whether `value` is one of the fixed working-window stops. */
+export function isContextWindow(value: unknown): value is ContextWindow {
+  return (CONTEXT_WINDOWS as readonly unknown[]).includes(value);
+}
+
 /** Caps the Host enforces on what a client sends. */
 export const HOST_LIMITS = {
   /** One chat message, in UTF-16 code units. */
   chatText: 100_000,
+  /** One student answer to an `ask_student` question (Learn mode, decision 0013). */
+  askAnswer: 100_000,
   /** One chunk of terminal input. */
   terminalInput: 65_536,
   /** One WebSocket message from a client, in bytes. */
@@ -27,7 +45,15 @@ export const HOST_LIMITS = {
   terminalRows: { min: 2, max: 500 },
 } as const;
 
+/**
+ * The longest `ask_student` question the Host forwards to the window (Learn mode, decision 0013).
+ * The question comes from the model, so the Host caps it before it reaches the window.
+ */
+export const ASK_QUESTION_MAX = 4_000;
+
 const REQUEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** An ask id is a Host-minted token (a UUID); it matches the request-id shape. */
+const ASK_ID = REQUEST_ID;
 const TERMINAL_ID = /^t[0-9]{1,9}$/;
 const EXERCISE_ID = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -40,6 +66,9 @@ export type ClientRequest =
   | { type: 'lab.delete'; requestId: string }
   | { type: 'chat.send'; requestId: string; text: string }
   | { type: 'chat.stop'; requestId: string }
+  | { type: 'settings.update'; requestId: string; contextWindow: ContextWindow }
+  /** The student's answer to an `ask_student` question, by its ask id (Learn mode, decision 0013). */
+  | { type: 'ask.answer'; requestId: string; id: string; answer: string }
   | { type: 'terminal.open'; requestId: string; cols: number; rows: number };
 
 /** Fire-and-forget messages: no reply. */
@@ -67,8 +96,22 @@ export interface HostState {
     readonly phase: AgentPhase;
     readonly model: string;
     readonly effort: Effort;
+    /** The student's chosen working window; compression starts near 80% of it (decision 0012). */
+    readonly contextWindow: ContextWindow;
+    /** The course ceiling the slider may not exceed. */
+    readonly contextWindowCeiling: ContextWindow;
+    /** Learn mode: the agent coaches rather than solving, and may use `ask_student` (decision 0013). */
+    readonly learnMode: boolean;
     readonly error?: string;
   };
+}
+
+/** An `ask_student` question the Host is waiting on, shown in the window (Learn mode, decision 0013). */
+export interface AskPrompt {
+  /** The ask id the student's answer is sent back with. */
+  readonly id: string;
+  /** The question the agent is asking the student. */
+  readonly question: string;
 }
 
 /**
@@ -153,6 +196,10 @@ export type HostMessage =
   | HostReply
   | { readonly type: 'state'; readonly state: HostState }
   | { readonly type: 'agent'; readonly event: AgentEvent }
+  /** The agent is asking the student a question and waiting for `ask.answer` (decision 0013). */
+  | { readonly type: 'ask'; readonly ask: AskPrompt }
+  /** Retract a pending ask (the turn was stopped or the lab changed); clears its prompt. */
+  | { readonly type: 'ask.cancel'; readonly id: string }
   | { readonly type: 'terminal.data'; readonly terminalId: string; readonly data: string }
   | { readonly type: 'terminal.exit'; readonly terminalId: string; readonly code: number | null };
 
@@ -282,6 +329,23 @@ export function parseClientMessage(raw: string): ClientMessage {
       if (message.trim().length === 0) throw new ClientMessageError('"text" is empty', id);
       return { type, requestId: id, text: message };
     }
+    case 'settings.update': {
+      const id = request(['contextWindow']);
+      const window = value.contextWindow;
+      if (!isContextWindow(window)) {
+        throw new ClientMessageError('"contextWindow" is not one of the allowed stops', id);
+      }
+      return { type, requestId: id, contextWindow: window };
+    }
+    case 'ask.answer': {
+      const id = request(['id', 'answer']);
+      return {
+        type,
+        requestId: id,
+        id: matching(value, 'id', ASK_ID, id),
+        answer: text(value, 'answer', HOST_LIMITS.askAnswer, id),
+      };
+    }
     case 'terminal.open': {
       const id = request(['cols', 'rows']);
       return {
@@ -325,6 +389,8 @@ export function parseHostMessage(raw: string): HostMessage {
     case 'reply':
     case 'state':
     case 'agent':
+    case 'ask':
+    case 'ask.cancel':
     case 'terminal.data':
     case 'terminal.exit':
       return value as unknown as HostMessage;

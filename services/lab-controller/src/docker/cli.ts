@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 
 export interface DockerRunOptions {
   /** Written to the command's stdin, then closed. */
-  readonly stdin?: string;
+  readonly stdin?: string | Uint8Array;
   /** Kill the command after this long. Default 120 s. */
   readonly timeoutMs?: number;
 }

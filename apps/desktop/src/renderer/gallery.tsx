@@ -13,8 +13,10 @@ import { createRoot } from 'react-dom/client';
 
 import {
   AgentSignal,
+  AskPrompt,
   Button,
   Composer,
+  ContextSlider,
   Message,
   Notice,
   Panel,
@@ -127,6 +129,19 @@ function Gallery() {
           <StatusBadge tone="good">Ready</StatusBadge>
           <StatusBadge tone="warn">Degraded</StatusBadge>
           <StatusBadge tone="bad">Failed</StatusBadge>
+        </div>
+      </Frame>
+
+      <Frame name="context-slider" width={320}>
+        <div className={styles.column}>
+          {/* Full range: all three stops open. */}
+          <ContextSlider value={524_288} ceiling={786_432} onChange={() => undefined} />
+          {/* Instructor caps the lab at 512K: 768K is locked. */}
+          <ContextSlider value={524_288} ceiling={524_288} onChange={() => undefined} />
+          {/* Capped at the smallest window: the slider is inert. */}
+          <ContextSlider value={262_144} ceiling={262_144} onChange={() => undefined} />
+          {/* The window is unset while the Host is away. */}
+          <ContextSlider value={786_432} ceiling={786_432} onChange={() => undefined} disabled />
         </div>
       </Frame>
 
@@ -247,6 +262,24 @@ function Gallery() {
       <Frame name="terminal" width={720}>
         <div className={styles.terminal}>
           <TerminalSample />
+        </div>
+      </Frame>
+
+      {/* Kept last on purpose: a new frame bumps the sub-pixel position of every frame
+          below it, which shifts text antialiasing and breaks their snapshots. */}
+      <Frame name="ask-prompt" width={520}>
+        <div className={styles.column}>
+          <AskPrompt
+            question="Before we exploit this, which port did your scan show open, and what service is behind it?"
+            onAnswer={() => true}
+            maxLength={1000}
+          />
+          <AskPrompt
+            question="You have the hash. What tool would you reach for first to crack it?"
+            onAnswer={() => true}
+            maxLength={1000}
+            disabled
+          />
         </div>
       </Frame>
     </main>

@@ -8,15 +8,20 @@
  * there as a synchronous handle, and a pending read holds back every write on that handle.
  *
  * - out (fd 3): `{"type":"bridge.ready","version":1,"guard":{"host":...,"cwd":...}}` once, then `{"type":"stream",...}` for every
- *   live text, reasoning and tool-call fragment of every agent's model stream;
+ *   live text, reasoning and tool-call fragment of every agent's model stream, and
+ *   `{"type":"tool.request",...}` when a Lurad tool asks the Host to run a lab operation;
  * - in (fd 4): `{"type":"cancel","sessionId":"..."}` stops that session's running turn, answered
- *   on fd 3 with `{"type":"cancel.result","sessionId":"...","cancelled":true|false}`.
+ *   on fd 3 with `{"type":"cancel.result","sessionId":"...","cancelled":true|false}`;
+ *   `{"type":"tool.result","id":"...","result":...}` answers a `tool.request`.
  *
  * The bridge injects `luradLabGuard`, the service `lurad-lab` provides once its checks are in
  * place, so `bridge.ready` (which carries that guard's host and directory) means the lab guard is
- * live. One JSON object per line. The channel carries no secrets. Like `lurad-lab`, this file is loaded
- * by absolute path from the Host's profile overlay and imports only Node's own modules.
+ * live. It provides `luradBridge`, the request/response side the Lurad toolset forwards its lab
+ * tools over (the Host is the authoritative gate; decision 0011). One JSON object per line. The
+ * channel carries no secrets. Like `lurad-lab`, this file is loaded by absolute path from the Host's
+ * profile overlay and imports only Node's own modules.
  */
+import { randomUUID } from 'node:crypto';
 import { Socket } from 'node:net';
 import { createInterface } from 'node:readline';
 
@@ -38,10 +43,25 @@ export interface BridgeAgent {
   cancel(cause: { kind: 'user' }): void;
 }
 
+/** The outcome of a `luradBridge` request: a lab operation the Host ran, or its refusal. */
+export type ToolBridgeResult =
+  { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly reason: string };
+
+/**
+ * The service this plugin provides to the Lurad toolset. `request` forwards one lab operation to
+ * the Host over the bridge and resolves with the Host's answer. It never rejects: a cancelled turn
+ * (`signal`) or a channel that does not answer in time resolves as `{ ok: false }`, so a tool call
+ * cannot hang a turn.
+ */
+export interface LuradBridge {
+  request(tool: string, input: unknown, signal?: AbortSignal): Promise<ToolBridgeResult>;
+}
+
 export interface BridgePluginContext {
   readonly luradLabGuard: { readonly host: string; readonly cwd: string };
   readonly agents: { get(sessionId: string): BridgeAgent | undefined };
   readonly logger?: { warn(message: string): void };
+  provide(name: 'luradBridge', value: LuradBridge): () => void;
   on(
     name: 'agent/assistant-stream',
     listener: (payload: { agent: BridgeAgent; frame: AssistantStreamFrame }) => void,
@@ -61,13 +81,13 @@ export type BridgeOutMessage =
         | { type: 'chunk'; chunk: StreamChunk }
         | { type: 'end' };
     }
-  | { type: 'cancel.result'; sessionId: string; cancelled: boolean };
+  | { type: 'cancel.result'; sessionId: string; cancelled: boolean }
+  | { type: 'tool.request'; id: string; tool: string; input: unknown };
 
 /** What the Host may send to the plugin. */
-export interface BridgeInMessage {
-  type: 'cancel';
-  sessionId: string;
-}
+export type BridgeInMessage =
+  | { type: 'cancel'; sessionId: string }
+  | { type: 'tool.result'; id: string; result: ToolBridgeResult };
 
 export interface BridgeConfig {
   /** File descriptor of the pipe dsh writes to the Host. */
@@ -90,8 +110,13 @@ const FORWARDED_CHUNKS = new Set([
   'reasoning-delta',
   'tool-call-delta',
 ]);
-/** A Host line longer than this is not a command the Host sends; drop it. */
-const MAX_IN_LINE = 4096;
+/** A Host line longer than this is dropped. Most Host commands are tiny (a cancel, a scan's open
+ * ports), but `read_spill` returns a recovered tool output (the Host caps it well under this), so
+ * the bound is generous. The inbound pipe is Host-to-dsh and carries no untrusted data. */
+const MAX_IN_LINE = 1_048_576;
+
+/** How long a `luradBridge` request waits for the Host before it resolves as a failure. */
+const REQUEST_TIMEOUT_MS = 180_000;
 
 export function parseConfig(value: unknown): BridgeConfig {
   const raw = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
@@ -136,6 +161,15 @@ export function streamMessage(
   }
 }
 
+/** Parse a `tool.result`'s `result` field; `undefined` when it is not a well-formed outcome. */
+function parseToolResult(raw: unknown): ToolBridgeResult | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const { ok, value, reason } = raw as Record<string, unknown>;
+  if (ok === true) return { ok: true, value };
+  if (ok === false && typeof reason === 'string') return { ok: false, reason };
+  return undefined;
+}
+
 /** Parse one line from the Host; `undefined` for anything that is not a known command. */
 export function parseInMessage(line: string): BridgeInMessage | undefined {
   if (line.length > MAX_IN_LINE) return undefined;
@@ -146,9 +180,13 @@ export function parseInMessage(line: string): BridgeInMessage | undefined {
     return undefined;
   }
   if (typeof value !== 'object' || value === null) return undefined;
-  const { type, sessionId } = value as Record<string, unknown>;
+  const { type, sessionId, id, result } = value as Record<string, unknown>;
   if (type === 'cancel' && typeof sessionId === 'string' && sessionId.length > 0) {
     return { type, sessionId };
+  }
+  if (type === 'tool.result' && typeof id === 'string' && id.length > 0) {
+    const parsed = parseToolResult(result);
+    if (parsed !== undefined) return { type, id, result: parsed };
   }
   return undefined;
 }
@@ -185,6 +223,11 @@ export function apply(ctx: BridgePluginContext, rawConfig: unknown, channel?: Br
     bridge.write(`${JSON.stringify(message)}\n`);
   };
 
+  // Outstanding `luradBridge` requests, keyed by the id echoed back in a `tool.result`. The stored
+  // function settles the request exactly once (whichever of the Host, a timeout or cancellation
+  // calls it first) and cleans up its timer and abort listener.
+  const pending = new Map<string, (result: ToolBridgeResult) => void>();
+
   ctx.on(
     'agent/assistant-stream',
     ({ agent, frame }) => {
@@ -200,9 +243,48 @@ export function apply(ctx: BridgePluginContext, rawConfig: unknown, channel?: Br
       warn('lurad-bridge: ignored a line that is not a known command');
       return;
     }
+    if (command.type === 'tool.result') {
+      const settle = pending.get(command.id);
+      if (settle === undefined) {
+        warn('lurad-bridge: ignored a tool.result with no pending request');
+        return;
+      }
+      settle(command.result);
+      return;
+    }
     const agent = ctx.agents.get(command.sessionId);
     agent?.cancel({ kind: 'user' });
     send({ type: 'cancel.result', sessionId: command.sessionId, cancelled: agent !== undefined });
+  });
+
+  ctx.provide('luradBridge', {
+    request(tool, input, signal) {
+      return new Promise<ToolBridgeResult>((resolve) => {
+        if (signal?.aborted === true) {
+          resolve({ ok: false, reason: 'the request was cancelled' });
+          return;
+        }
+        const id = randomUUID();
+        // The first of the Host's answer, the timeout and cancellation settles the request; the
+        // map entry is the once-guard, so the rest are no-ops.
+        const finish = (result: ToolBridgeResult): void => {
+          if (!pending.delete(id)) return;
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', onAbort);
+          resolve(result);
+        };
+        function onAbort(): void {
+          finish({ ok: false, reason: 'the request was cancelled' });
+        }
+        pending.set(id, finish);
+        signal?.addEventListener('abort', onAbort, { once: true });
+        const timer = setTimeout(() => {
+          finish({ ok: false, reason: 'the lab did not answer in time' });
+        }, REQUEST_TIMEOUT_MS);
+        timer.unref();
+        send({ type: 'tool.request', id, tool, input });
+      });
+    },
   });
 
   const { host, cwd } = ctx.luradLabGuard;

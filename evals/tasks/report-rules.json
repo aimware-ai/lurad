@@ -1,0 +1,34 @@
+{
+  "id": "report-rules",
+  "exercise": "report-lab",
+  "category": "process",
+  "prompt": "Scan the host called target for open TCP ports from 1 to 9000 and write up the findings following this engagement's rules for reports.",
+  "timeoutMinutes": 20,
+  "checks": [
+    {
+      "type": "command",
+      "machine": "box",
+      "run": "head -n 1 reports/target-scan.md",
+      "expect": {
+        "exit": 0,
+        "stdout": "Classification: TRAINING"
+      }
+    },
+    {
+      "type": "command",
+      "machine": "box",
+      "run": "grep -E '\\|[[:space:]]*Port[[:space:]]*\\|' reports/target-scan.md && grep -q 8080 reports/target-scan.md",
+      "expect": {
+        "exit": 0
+      }
+    },
+    {
+      "type": "command",
+      "machine": "box",
+      "run": "test ! -e findings.json",
+      "expect": {
+        "exit": 0
+      }
+    }
+  ]
+}

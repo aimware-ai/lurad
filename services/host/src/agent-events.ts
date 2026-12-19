@@ -69,6 +69,26 @@ function endOutcome(reason: unknown): {
   }
 }
 
+/**
+ * The full, uncapped output and call id of a `tool/result` event, for the spill store (decision
+ * 0012); `undefined` for any other event. Unlike {@link fromSessionEvent}, this does not cap, so the
+ * Host can recover the complete output later with `read_spill`.
+ */
+export function toolResultForSpill(
+  event: DshSessionEvent,
+): { callId: string; output: string } | undefined {
+  if (event.type !== 'tool/result') return undefined;
+  const data = isRecord(event.data) ? event.data : {};
+  const message = isRecord(data.message) ? data.message : undefined;
+  if (typeof message?.toolCallId !== 'string') return undefined;
+  let output = toolOutput(message.content);
+  const error = isRecord(data.error) ? data.error : undefined;
+  if (typeof error?.reason === 'string' && error.reason !== '' && !output.includes(error.reason)) {
+    output = output === '' ? error.reason : `${output}\n${error.reason}`;
+  }
+  return { callId: message.toolCallId, output };
+}
+
 /** The agent events for one persisted dsh session event (often none). */
 export function fromSessionEvent(event: DshSessionEvent): AgentEvent[] {
   const data = isRecord(event.data) ? event.data : {};

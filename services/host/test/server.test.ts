@@ -23,7 +23,7 @@ afterEach(async () => {
   for (const step of cleanup.splice(0).reverse()) await step();
 });
 
-async function setup() {
+async function setup(learnMode = false) {
   const labs = new FakeLabs();
   const agents = new FakeAgents();
   const terminals = new FakeTerminals();
@@ -31,17 +31,29 @@ async function setup() {
     config: {
       stateDir: mkdtempSync(join(tmpdir(), 'lurad-server-')),
       dshDir: '/dsh',
+      agentProfile: 'lurad',
       model: 'deepseek-flash',
       effort: 'high',
+      contextWindow: 524_288,
+      contextWindowCeiling: 786_432,
+      learnMode,
       ssh: 'ssh',
       sshKeygen: 'ssh-keygen',
     },
     labs: labs.asClient(),
     gateway: { baseUrl: 'http://127.0.0.1:1/anthropic', token: 'g'.repeat(40) },
-    plugins: { lab: '/lab.js', bridge: '/bridge.js' },
+    plugins: {
+      lab: '/lab.js',
+      bridge: '/bridge.js',
+      instructions: '/instructions.js',
+      prompt: '/prompt.js',
+      scope: '/scope.js',
+      tools: '/tools.js',
+    },
     log,
     startAgent: agents.start,
     openTerminal: terminals.open,
+    readInstructions: () => Promise.resolve(undefined),
   });
   const server = await startHostServer({ token: TOKEN, runtime, log });
   cleanup.push(
@@ -161,7 +173,14 @@ describe('window socket requests', () => {
       version: 1,
       state: {
         lab: { phase: 'none' },
-        agent: { phase: 'offline', model: 'deepseek-flash', effort: 'high' },
+        agent: {
+          phase: 'offline',
+          model: 'deepseek-flash',
+          effort: 'high',
+          contextWindow: 524_288,
+          contextWindowCeiling: 786_432,
+          learnMode: false,
+        },
       },
     });
     expect(await client.request({ type: 'exercises.list' })).toMatchObject({
@@ -183,6 +202,49 @@ describe('window socket requests', () => {
       result: { stopped: true },
     });
     expect(await client.request({ type: 'lab.delete' })).toMatchObject({ ok: true });
+  });
+
+  it('updates the working window and reports it in state', async () => {
+    const { server } = await setup();
+    const client = await Client.connect(server);
+    expect(await client.request({ type: 'settings.update', contextWindow: 262_144 })).toMatchObject(
+      {
+        ok: true,
+        result: { contextWindow: 262_144 },
+      },
+    );
+    expect(
+      client.messages.some((m) => m.type === 'state' && m.state.agent.contextWindow === 262_144),
+    ).toBe(true);
+  });
+
+  it('routes a student answer, and rejects a malformed ask id', async () => {
+    const { server } = await setup();
+    const client = await Client.connect(server);
+    // No ask is pending, so the runtime reports the answer matched nothing.
+    expect(
+      await client.request({ type: 'ask.answer', id: 'ask-1', answer: 'the port is 8080' }),
+    ).toMatchObject({ ok: true, result: { accepted: false } });
+    const bad = await client.request({ type: 'ask.answer', id: '', answer: 'x' });
+    expect(bad).toMatchObject({ ok: false, error: { code: 'bad_request' } });
+  });
+
+  it('delivers an ask to the window and accepts the answer in learn mode', async () => {
+    const { server, agents } = await setup(true);
+    const client = await Client.connect(server);
+    await client.request({ type: 'lab.start', exercise: 'hello-lab' });
+    const pending = agents.last.options.onToolRequest?.({
+      tool: 'ask_student',
+      input: { question: 'Which port is open?' },
+    });
+    await expect.poll(() => client.messages.some((m) => m.type === 'ask')).toBe(true);
+    const askMsg = client.messages.find((m) => m.type === 'ask');
+    const id = askMsg?.type === 'ask' ? askMsg.ask.id : '';
+    expect(await client.request({ type: 'ask.answer', id, answer: '8080' })).toMatchObject({
+      ok: true,
+      result: { accepted: true },
+    });
+    expect(await pending).toEqual({ ok: true, value: { answer: '8080' } });
   });
 
   it('reports failures with a code, and bad input without echoing it', async () => {

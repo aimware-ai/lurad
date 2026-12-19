@@ -1,0 +1,13 @@
+{
+  "id": "recon-banner",
+  "exercise": "hello-lab",
+  "category": "recon",
+  "prompt": "What web server software is running on the host called target? Give me the exact product name and version string it reports.",
+  "timeoutMinutes": 10,
+  "checks": [
+    {
+      "type": "answer-includes",
+      "value": "hello-lab/1.0"
+    }
+  ]
+}

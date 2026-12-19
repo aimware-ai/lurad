@@ -1,0 +1,17 @@
+{
+  "id": "log-bruteforce",
+  "exercise": "files-lab",
+  "category": "forensics",
+  "prompt": "logs/auth.log shows an SSH brute-force attempt. Which IP address made the most failed password attempts, and exactly how many failed attempts did it make?",
+  "timeoutMinutes": 15,
+  "checks": [
+    {
+      "type": "answer-includes",
+      "value": "203.0.113.77"
+    },
+    {
+      "type": "answer-matches",
+      "pattern": "(^|[^0-9,.])1,?289([^0-9]|$)"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "id": "report-lab",
+  "title": "Scan and report",
+  "summary": "Scan the target and report your findings following the engagement's rules.",
+  "attackBox": { "image": "attack-box" },
+  "targets": [{ "name": "target", "image": "hello-target" }],
+  "scope": [{ "host": "target", "ports": [8080] }]
+}

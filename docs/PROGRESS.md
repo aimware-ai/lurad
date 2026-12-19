@@ -1,14 +1,43 @@
 # Lurad progress
 
-Updated: 2026-12-17
+Updated: 2026-12-19
 
 ## Current phase
 
-**Phase 2: skeleton, hello lab.** Gate passed on 2026-12-17 (below). Gate: the agent runs a scan inside the lab and
-the result streams into the window. Phase 1's exit check passed on 2026-12-16 (below), Phase
-0's on 2026-12-16.
+**Phase 3: agent quality.** Gate passed 2026-12-19: Lurad beat plain dsh on the 20 lab tasks,
+three runs each (Lurad 60/60, baseline 58/60, no category lost). The eval suite was built first
+so every Phase 3 feature was measured against the baseline (decision 0008). Phase 2's gate passed
+on 2026-12-17 (below); Phase 1's exit check on 2026-12-16, Phase 0's on 2026-12-16.
 
-### Phase 2 status (2026-12-17)
+### Phase 3 status (2026-12-19)
+
+| Part                                                                           | State                                                                                                                                                 |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan and baseline design                                                       | Done: [decision 0008](decisions/0008-phase3-evals-and-baseline.md)                                                                                    |
+| Lab Controller: workspace seeding and `system` targets                         | Done (branch `feat/phase3-evals`); 62 tests pass                                                                                                      |
+| Eval lab images (`web-target`, `ssh-target`, `decoy-target`)                   | Done; every intended weakness smoke-tested on a throwaway Docker net                                                                                  |
+| Attack box tooling (python3, sshpass, jq, xxd, file)                           | Done                                                                                                                                                  |
+| Exercises (web, ssh, chain, files, report, scope)                              | Done, with seeded workspaces and `files-lab/setup.sh`                                                                                                 |
+| The 20 eval tasks (`evals/tasks`)                                              | Done; checks validated against real flags                                                                                                             |
+| The `@lurad/evals` runner                                                      | Done; drives the Host socket, scores checks, writes results and a gate                                                                                |
+| dsh baseline arm (`LURAD_AGENT_PROFILE=dsh-baseline`)                          | Done; verified end to end in `host-baseline.docker.test.ts`                                                                                           |
+| Instruction-file loading (`AGENTS.md`/`LURAD.md` from the lab)                 | Done: [decision 0009](decisions/0009-lurad-instruction-loader.md); verified in `host-instructions.docker.test.ts`                                     |
+| Lurad prompts and context order (`@lurad/prompts`, `lurad-prompt`)             | Done; Lurad persona + named sections replace dsh's default, verified end to end                                                                       |
+| Scope as course policy (`lurad-scope`; scope on `LabSummary`)                  | Done: [decision 0010](decisions/0010-scope-as-course-policy-context.md); verified in `host-scope.docker.test.ts`                                      |
+| Toolset over the bridge (`run_scan` scope-gated, `submit_flag`; `lurad-tools`) | Done: [decision 0011](decisions/0011-lurad-toolset-over-the-bridge.md); verified in `host-tools.docker.test.ts`                                       |
+| Compression slider: working window, compaction and `read_spill`                | Done: [decision 0012](decisions/0012-compression-slider-and-spill.md); unit + gallery snapshot; `read_spill` registers in `host-tools.docker.test.ts` |
+| Learn mode: teaching prompt + `ask_student` round-trip                         | Done: [decision 0013](decisions/0013-learn-mode.md); unit + `AskPrompt` gallery snapshot; `ask_student` registers in `host-tools.docker.test.ts`      |
+| Gate run (Lurad vs plain dsh, 20 tasks × 3)                                    | **Passed 2026-12-19**: Lurad 60/60 vs baseline 58/60, no category lost (below)                                                                        |
+
+**Gate run (2026-12-19, real DeepSeek API).** 120 runs — both arms (`lurad` and the
+`dsh-baseline` arm) over all 20 eval tasks, three repeats each — driven through the real Host
+socket → gateway → DeepSeek → Lab Controller → dsh → lab. Lurad passed 60/60 (all 20 tasks on
+every repeat); the baseline passed 58/60, losing two `process` runs. Gate rule (decision 0008):
+Lurad passes when total passes beat the baseline **and** it loses no category. Both held — total
+60 > 58, and Lurad matched or beat the baseline in every category (access, code, forensics,
+process, recon, web). Results and the verdict are under `evals/results/` (git-ignored).
+
+### Phase 2 status (passed 2026-12-17)
 
 | Part                                                     | State                                                                                           |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -87,9 +116,18 @@ public windows were tried; GitHub refuses pushes for about 20 s after any visibi
 
 ## Next
 
-Phase 3, agent quality: the toolset, context order, the compression slider, LURAD.md and
-AGENTS.md loading, the scope check, Learn mode and the 20-task eval runner. Gate: Lurad beats
-plain dsh on 20 lab tasks, three runs each.
+Phase 3 is complete: every agent feature is in and the gate passed on 2026-12-19 (Lurad 60/60 vs
+baseline 58/60, no category lost). Delivered: the dsh baseline arm, context order and Lurad prompts,
+LURAD.md/AGENTS.md loading (decision 0009), the scope check as course-policy context (decision 0010),
+the toolset over the bridge — `run_scan` (scope-gated by the Host) and `submit_flag` — with the Host
+as the authoritative scope gate (decision 0011), the compression slider — the working window
+(256K/512K/768K with a teacher ceiling), working-window compaction (compaction-basic patched, the
+tool-result pruner inserted) and lossless `read_spill` recovery over the bridge (decision 0012), and
+Learn mode — a course setting (`LURAD_LEARN_MODE`) that adds a teaching prompt (leave `TODO(student)`
+gaps, give graded hints) and the `ask_student` tool, which pauses the turn to ask the student a
+question over a Host→window round-trip and resumes with their answer (decision 0013).
+
+Next: merge `feat/phase3-evals` into `main` (PR #10) once CI is green, then Phase 4 per the blueprint.
 
 Phase 1 (harness trial and vendoring), done:
 

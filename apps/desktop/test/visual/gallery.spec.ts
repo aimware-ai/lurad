@@ -14,6 +14,7 @@ const FRAMES = [
   'agent-signal',
   'button',
   'status-badge',
+  'context-slider',
   'notice',
   'composer',
   'transcript',
@@ -21,6 +22,7 @@ const FRAMES = [
   'panel',
   'split',
   'terminal',
+  'ask-prompt',
 ] as const;
 
 let app: ElectronApplication;

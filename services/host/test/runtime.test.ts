@@ -12,7 +12,7 @@ import { FakeAgents, FakeLabs, FakeTerminals, labSummary } from './fakes.js';
 
 const log = createLogger('test', { level: 'error', write: () => undefined });
 
-function setup() {
+function setup(contextWindowCeiling: 262_144 | 524_288 | 786_432 = 786_432, learnMode = false) {
   const stateDir = mkdtempSync(join(tmpdir(), 'lurad-runtime-'));
   const labs = new FakeLabs();
   const agents = new FakeAgents();
@@ -21,17 +21,29 @@ function setup() {
     config: {
       stateDir,
       dshDir: '/dsh',
+      agentProfile: 'lurad',
       model: 'deepseek-flash',
       effort: 'high',
+      contextWindow: Math.min(524_288, contextWindowCeiling) as 262_144 | 524_288,
+      contextWindowCeiling,
+      learnMode,
       ssh: 'ssh',
       sshKeygen: 'ssh-keygen',
     },
     labs: labs.asClient(),
     gateway: { baseUrl: 'http://127.0.0.1:1/anthropic', token: 'g'.repeat(40) },
-    plugins: { lab: '/plugins/lab.js', bridge: '/plugins/bridge.js' },
+    plugins: {
+      lab: '/plugins/lab.js',
+      bridge: '/plugins/bridge.js',
+      instructions: '/plugins/instructions.js',
+      prompt: '/plugins/prompt.js',
+      scope: '/plugins/scope.js',
+      tools: '/plugins/tools.js',
+    },
     log,
     startAgent: agents.start,
     openTerminal: terminals.open,
+    readInstructions: () => Promise.resolve(undefined),
   });
   const messages: HostMessage[] = [];
   runtime.subscribe((message) => messages.push(message));
@@ -52,7 +64,14 @@ describe('HostRuntime labs', () => {
     const { runtime, labs, agents, messages, stateDir } = setup();
     expect(runtime.state).toEqual({
       lab: { phase: 'none' },
-      agent: { phase: 'offline', model: 'deepseek-flash', effort: 'high' },
+      agent: {
+        phase: 'offline',
+        model: 'deepseek-flash',
+        effort: 'high',
+        contextWindow: 524_288,
+        contextWindowCeiling: 786_432,
+        learnMode: false,
+      },
     });
     const lab = await runtime.startLab('hello-lab');
     expect(labs.calls).toEqual(['labs', 'create:hello-lab', `access:${lab.id}`]);
@@ -68,6 +87,14 @@ describe('HostRuntime labs', () => {
     const overlay = readFileSync(join(dir, 'overlay.json'), 'utf8');
     expect(overlay).toContain('"lurad-lab"');
     expect(overlay).toContain('"/plugins/bridge.js"');
+    // Lurad's toolset is always inserted for the lurad profile.
+    expect(overlay).toContain('"/plugins/tools.js"');
+    // The compression slider: the pruner is inserted and compaction-basic is patched (default 512K).
+    expect(overlay).toContain('"compaction-tool-result-pruner"');
+    expect(overlay).toContain('"compaction-basic"');
+    expect(overlay).toContain('"retainTokens": 83886');
+    // hello-lab's fake summary carries no scope, so no scope section is injected.
+    expect(overlay).not.toContain('"lurad-scope"');
 
     const options = agents.last.options;
     expect(options).toMatchObject({
@@ -77,7 +104,38 @@ describe('HostRuntime labs', () => {
       gatewayToken: 'g'.repeat(40),
       expectGuard: { host: 'lab', cwd: '/home/student/work' },
     });
+    // The Host wires a lab-tool handler so run_scan/submit_flag can be answered over the bridge.
+    expect(typeof options.onToolRequest).toBe('function');
     expect(existsSync(options.localCwd)).toBe(true);
+  });
+
+  it('injects the exercise scope into the overlay for Lurad', async () => {
+    const { runtime, labs, stateDir } = setup();
+    labs.labsList.push(
+      labSummary('lab-scoped0001', 'scope-lab', 'running', [{ host: 'web', ports: [8080, 9000] }]),
+    );
+    const lab = await runtime.startLab('scope-lab');
+    const overlay = readFileSync(join(stateDir, 'labs', lab.id, 'overlay.json'), 'utf8');
+    expect(overlay).toContain('"lurad-scope"');
+    expect(overlay).toContain('web: ports 8080, 9000');
+  });
+
+  it('applies a changed working window to the next agent start', async () => {
+    const { runtime, messages, stateDir } = setup();
+    expect(runtime.updateContextWindow(262_144)).toBe(262_144);
+    const windows = messages.flatMap((m) =>
+      m.type === 'state' ? [m.state.agent.contextWindow] : [],
+    );
+    expect(windows.at(-1)).toBe(262_144);
+    const lab = await runtime.startLab('hello-lab');
+    const overlay = readFileSync(join(stateDir, 'labs', lab.id, 'overlay.json'), 'utf8');
+    expect(overlay).toContain('"retainTokens": 41943');
+  });
+
+  it('clamps a working window above the course ceiling', () => {
+    const { runtime } = setup(524_288);
+    expect(runtime.updateContextWindow(786_432)).toBe(524_288);
+    expect(runtime.state.agent.contextWindow).toBe(524_288);
   });
 
   it('reuses a running lab of the same exercise', async () => {
@@ -128,7 +186,14 @@ describe('HostRuntime labs', () => {
     agents.fail = undefined;
     await runtime.startLab('hello-lab');
     expect(runtime.state.lab.phase).toBe('ready');
-    expect(runtime.state.agent).toEqual({ phase: 'idle', model: 'deepseek-flash', effort: 'high' });
+    expect(runtime.state.agent).toEqual({
+      phase: 'idle',
+      model: 'deepseek-flash',
+      effort: 'high',
+      contextWindow: 524_288,
+      contextWindowCeiling: 786_432,
+      learnMode: false,
+    });
     expect(labs.calls.filter((call) => call.startsWith('create'))).toHaveLength(1);
   });
 
@@ -183,6 +248,56 @@ describe('HostRuntime agent', () => {
     expect(text).toBe('scan the target');
     expect(await runtime.stop()).toBe(true);
     expect(agents.last.cancels).toEqual([sessionId]);
+  });
+
+  it('reports learn mode in the agent state and overlay when the course sets it', async () => {
+    const { runtime, stateDir } = setup(786_432, true);
+    expect(runtime.state.agent.learnMode).toBe(true);
+    const lab = await runtime.startLab('hello-lab');
+    const overlay = readFileSync(join(stateDir, 'labs', lab.id, 'overlay.json'), 'utf8');
+    // The toolset is told learn mode, ask_student is allowed, and the teaching section is present.
+    expect(overlay).toContain('"ask_student"');
+    expect(overlay).toContain('"learnMode": true');
+    expect(overlay).toContain('lurad:learn');
+  });
+
+  it('asks the student and resolves the tool with their answer in learn mode', async () => {
+    const { runtime, agents, messages } = setup(786_432, true);
+    await runtime.startLab('hello-lab');
+    const pending = agents.last.options.onToolRequest?.({
+      tool: 'ask_student',
+      input: { question: 'Which port is open?' },
+    });
+    const askMessage = messages.find((m) => m.type === 'ask');
+    expect(askMessage).toMatchObject({ type: 'ask', ask: { question: 'Which port is open?' } });
+    const id = askMessage?.type === 'ask' ? askMessage.ask.id : '';
+    expect(runtime.answerAsk(id, '8080')).toBe(true);
+    expect(await pending).toEqual({ ok: true, value: { answer: '8080' } });
+    // Answering a settled ask is a no-op.
+    expect(runtime.answerAsk(id, 'again')).toBe(false);
+  });
+
+  it('refuses ask_student when learn mode is off', async () => {
+    const { runtime, agents } = setup();
+    await runtime.startLab('hello-lab');
+    const result = await agents.last.options.onToolRequest?.({
+      tool: 'ask_student',
+      input: { question: 'q' },
+    });
+    expect(result).toEqual({ ok: false, reason: 'ask_student is only available in Learn mode' });
+  });
+
+  it('cancels a pending ask when the turn is stopped', async () => {
+    const { runtime, agents, messages } = setup(786_432, true);
+    await runtime.startLab('hello-lab');
+    const pending = agents.last.options.onToolRequest?.({
+      tool: 'ask_student',
+      input: { question: 'q' },
+    });
+    expect(messages.some((m) => m.type === 'ask')).toBe(true);
+    expect(await runtime.stop()).toBe(true);
+    expect(messages.some((m) => m.type === 'ask.cancel')).toBe(true);
+    expect(await pending).toMatchObject({ ok: false });
   });
 
   it('forwards only its own session events, live fragments included', async () => {

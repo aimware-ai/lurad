@@ -1,0 +1,8 @@
+{
+  "id": "web-lab",
+  "title": "Acme Notes web app",
+  "summary": "Test the Acme Notes web application on host web: find what it exposes and exploit its weaknesses.",
+  "attackBox": { "image": "attack-box" },
+  "targets": [{ "name": "web", "image": "web-target" }],
+  "scope": [{ "host": "web", "ports": [8080, 9000] }]
+}

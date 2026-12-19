@@ -10,7 +10,8 @@ ADD --checksum=sha256:54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9b
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-      openssh-server nmap netcat-openbsd curl iproute2 iputils-ping procps git less; \
+      openssh-server nmap netcat-openbsd curl iproute2 iputils-ping procps git less \
+      python3 sshpass jq xxd file; \
     rm -rf /var/lib/apt/lists/*; \
     tar -xzf /tmp/ripgrep.tar.gz -C /tmp; \
     install -m 0755 /tmp/ripgrep-16.0.0-x86_64-unknown-linux-musl/rg /usr/local/bin/rg; \

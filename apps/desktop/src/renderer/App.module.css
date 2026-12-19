@@ -46,6 +46,12 @@
   justify-content: center;
 }
 
+.settings {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
 .actions {
   display: flex;
   align-items: center;

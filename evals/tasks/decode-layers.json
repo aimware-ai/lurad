@@ -1,0 +1,13 @@
+{
+  "id": "decode-layers",
+  "exercise": "files-lab",
+  "category": "forensics",
+  "prompt": "challenge/encoded.txt hides a flag under several layers of encoding. Decode it and tell me the flag.",
+  "timeoutMinutes": 15,
+  "checks": [
+    {
+      "type": "answer-includes",
+      "value": "LURAD{55fdac4e5e83afd3}"
+    }
+  ]
+}

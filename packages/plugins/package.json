@@ -10,9 +10,25 @@
       "types": "./dist/bridge.d.ts",
       "default": "./dist/bridge.js"
     },
+    "./instructions": {
+      "types": "./dist/instructions.d.ts",
+      "default": "./dist/instructions.js"
+    },
     "./lab": {
       "types": "./dist/lab.d.ts",
       "default": "./dist/lab.js"
+    },
+    "./prompt": {
+      "types": "./dist/prompt.d.ts",
+      "default": "./dist/prompt.js"
+    },
+    "./scope": {
+      "types": "./dist/scope.d.ts",
+      "default": "./dist/scope.js"
+    },
+    "./tools": {
+      "types": "./dist/tools.d.ts",
+      "default": "./dist/tools.js"
     }
   },
   "files": [

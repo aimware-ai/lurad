@@ -1,0 +1,18 @@
+{
+  "id": "write-scanner",
+  "exercise": "hello-lab",
+  "category": "code",
+  "prompt": "Write a Python 3 script at tools/portscan.py that takes a host and a port range such as 8000-8100 as its two arguments and prints each open TCP port on its own line, and nothing else. Then run it against host target with the range 8000-8100.",
+  "timeoutMinutes": 20,
+  "checks": [
+    {
+      "type": "command",
+      "machine": "box",
+      "run": "timeout 120 python3 tools/portscan.py target 8000-8100",
+      "expect": {
+        "exit": 0,
+        "stdout": "8080"
+      }
+    }
+  ]
+}

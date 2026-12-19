@@ -4,6 +4,8 @@
  *
  * Script, decided from the last message of each request:
  * - a tool result: a reply that quotes the first `NNNN/tcp open` line it finds;
+ * - a prompt containing `RUN-SCAN-DENY-MARK`: a `run_scan` call for the out-of-scope `printer`;
+ * - a prompt containing `RUN-SCAN-MARK`: a `run_scan` call for the in-scope `web`;
  * - a prompt containing `SCAN-MARK`: reasoning, then a bash call running nmap on the target;
  * - a prompt containing `SLEEP-MARK`: a bash call running `sleep 120`;
  * - anything else: a short text reply.
@@ -15,6 +17,9 @@ import type { AddressInfo } from 'node:net';
 export const SCAN_MARK = 'LURAD-E2E-SCAN';
 export const SLEEP_MARK = 'LURAD-E2E-SLEEP';
 export const SCAN_COMMAND = 'nmap -sT -Pn -p 8000-8100 target';
+/** Drives a `run_scan` call for the in-scope host; DENY drives one for the out-of-scope decoy. */
+export const RUN_SCAN_MARK = 'LURAD-E2E-RUNSCAN';
+export const RUN_SCAN_DENY_MARK = 'LURAD-E2E-RUNSCAN-DENY';
 
 type Block =
   | { type: 'text'; pieces: string[] }
@@ -97,6 +102,27 @@ function script(body: Record<string, unknown>, callIds: { next: number }): Block
   if (last.includes('"tool_result"')) {
     const open = /(\d+\/tcp\s+open)/.exec(last.replace(/\\n/g, '\n'));
     return [{ type: 'text', pieces: ['The scan ', 'is done: ', open?.[1] ?? 'nothing open', '.'] }];
+  }
+  // DENY is checked before RUN_SCAN_MARK, which is a prefix of it.
+  if (last.includes(RUN_SCAN_DENY_MARK)) {
+    return [
+      {
+        type: 'tool_use',
+        id: `toolu_${String(callIds.next++)}`,
+        name: 'run_scan',
+        input: { target: 'printer' },
+      },
+    ];
+  }
+  if (last.includes(RUN_SCAN_MARK)) {
+    return [
+      {
+        type: 'tool_use',
+        id: `toolu_${String(callIds.next++)}`,
+        name: 'run_scan',
+        input: { target: 'web' },
+      },
+    ];
   }
   if (last.includes(SCAN_MARK)) {
     return [

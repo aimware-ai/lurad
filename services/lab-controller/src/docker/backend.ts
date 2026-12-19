@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto';
 
 import type { Logger } from '@lurad/log';
 import { LAB_ID_PATTERN } from '@lurad/protocol';
-import type { LabAccess, LabMachine, LabStatus, LabSummary } from '@lurad/protocol';
+import type { LabAccess, LabMachine, LabStatus, LabSummary, ScopeEntry } from '@lurad/protocol';
 
 import type { LabBackend } from '../backend.js';
 import { LabError } from '../errors.js';
@@ -25,6 +25,8 @@ import type { SshKeyPair } from '../ssh-keys.js';
 import type { DockerCli } from './cli.js';
 import { DockerCommandError, runChecked } from './cli.js';
 import type { LabImages } from './images.js';
+import { createTar } from './tar.js';
+import type { TarEntry } from './tar.js';
 
 export const LABEL = {
   lab: 'dev.lurad.lab',
@@ -33,6 +35,7 @@ export const LABEL = {
   machine: 'dev.lurad.machine',
   created: 'dev.lurad.created',
   hostKey: 'dev.lurad.hostkey',
+  scope: 'dev.lurad.scope',
 } as const;
 
 /** The student account in the attack-box image (`labs/images/attack-box`). */
@@ -90,7 +93,12 @@ const names = {
   target: (labId: string, target: string) => `lurad-${labId}-t-${target}`,
 };
 
-function labLabels(labId: string, exerciseId: string, created: string): string[] {
+function labLabels(
+  labId: string,
+  exerciseId: string,
+  created: string,
+  scope: readonly ScopeEntry[],
+): string[] {
   return [
     '--label',
     `${LABEL.lab}=${labId}`,
@@ -98,7 +106,52 @@ function labLabels(labId: string, exerciseId: string, created: string): string[]
     `${LABEL.exercise}=${exerciseId}`,
     '--label',
     `${LABEL.created}=${created}`,
+    // The exercise's scope, carried on the lab so every summary can state the boundary. A single
+    // JSON value; it stays on the box and targets alike, so any member yields it on inspect.
+    '--label',
+    `${LABEL.scope}=${JSON.stringify(scope)}`,
   ];
+}
+
+/**
+ * Read a scope label back into {@link ScopeEntry}s. The value is written from an already-validated
+ * exercise, so this only guards against a missing or hand-edited label: anything malformed yields
+ * an empty scope rather than throwing, so a lab still summarises.
+ */
+export function parseScopeLabel(raw: string | undefined): ScopeEntry[] {
+  if (raw === undefined) return [];
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(value)) return [];
+  const entries: ScopeEntry[] = [];
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null) continue;
+    const { host, ports } = item as Record<string, unknown>;
+    if (typeof host !== 'string' || host.length === 0) continue;
+    if (
+      !Array.isArray(ports) ||
+      !ports.every(
+        (port): port is number =>
+          Number.isInteger(port) && (port as number) >= 1 && (port as number) <= 65535,
+      )
+    ) {
+      continue;
+    }
+    entries.push({ host, ports: [...ports] });
+  }
+  return entries;
+}
+
+/**
+ * A system target (an SSH daemon, sudo) keeps Docker's default capabilities, may gain
+ * privileges through setuid and has a writable root; everything else about it stays fixed.
+ */
+function systemTarget(tmpSize: string): string[] {
+  return ['--tmpfs', `/tmp:rw,nosuid,nodev,size=${tmpSize}`, '--restart', 'no'];
 }
 
 function hardening(tmpSize: string): string[] {
@@ -235,7 +288,7 @@ export class DockerLabBackend implements LabBackend {
       targetImages.set(target.name, await this.#images.ensure(target.image));
 
     const created = this.#now().toISOString();
-    const labels = labLabels(labId, exercise.id, created);
+    const labels = labLabels(labId, exercise.id, created, exercise.scope);
     const hostKey = generateSshKeyPair(`lurad-lab@${labId}`);
     const clientKey = generateSshKeyPair(`lurad-client@${labId}`);
     const network = names.network(labId);
@@ -264,7 +317,7 @@ export class DockerLabBackend implements LabBackend {
           network,
           '--network-alias',
           target.name,
-          ...hardening(limits.tmp),
+          ...(target.system === true ? systemTarget(limits.tmp) : hardening(limits.tmp)),
           '--cpus',
           limits.cpus,
           '--memory',
@@ -326,6 +379,7 @@ export class DockerLabBackend implements LabBackend {
         '-p',
         WORKDIR,
       ]);
+      await this.#seed(names.box(labId), exercise.id);
     } catch (error) {
       this.#log.error('lab creation failed; removing what was made', {
         labId,
@@ -353,6 +407,55 @@ export class DockerLabBackend implements LabBackend {
     if (summary === undefined)
       throw new LabError('backend_failed', `lab "${labId}" vanished right after creation`);
     return summary;
+  }
+
+  /**
+   * Copy the exercise's workspace into the box as the student (a tar stream into `tar -x`, so
+   * the student owns every file), then run its `setup.sh` there once.
+   */
+  async #seed(box: string, exerciseId: string): Promise<void> {
+    const seed = await this.#exercises.workspace(exerciseId);
+    if (seed.files.length > 0) {
+      const dirs = new Set<string>();
+      for (const file of seed.files) {
+        const parts = file.path.split('/');
+        for (let depth = 1; depth < parts.length; depth++)
+          dirs.add(parts.slice(0, depth).join('/'));
+      }
+      const entries: TarEntry[] = [
+        ...[...dirs].sort().map((path): TarEntry => ({ path, type: 'directory', mode: 0o755 })),
+        ...seed.files.map((file): TarEntry => ({
+          path: file.path,
+          type: 'file',
+          mode: file.executable ? 0o755 : 0o644,
+          content: file.content,
+        })),
+      ];
+      await runChecked(
+        this.#docker,
+        [
+          'exec',
+          '--interactive',
+          '--user',
+          STUDENT.user,
+          '--workdir',
+          WORKDIR,
+          box,
+          'tar',
+          '-x',
+          '-f',
+          '-',
+        ],
+        { stdin: createTar(entries, Math.floor(this.#now().getTime() / 1000)) },
+      );
+    }
+    if (seed.setup !== undefined) {
+      await runChecked(
+        this.#docker,
+        ['exec', '--interactive', '--user', STUDENT.user, '--workdir', WORKDIR, box, 'bash', '-s'],
+        { stdin: seed.setup, timeoutMs: 300_000 },
+      );
+    }
   }
 
   /** Write a file into the box's key folder through stdin, as the student, mode 0600. */
@@ -449,5 +552,6 @@ function summarize(labId: string, members: readonly InspectedContainer[]): LabSu
     createdAt: first === undefined ? '' : (labels(first)[LABEL.created] ?? ''),
     workdir: WORKDIR,
     machines,
+    scope: first === undefined ? [] : parseScopeLabel(labels(first)[LABEL.scope]),
   };
 }

@@ -1,0 +1,9 @@
+{
+  "robots": "LURAD{1d47734af2635c3e}",
+  "dirscan": "LURAD{0de99aa76ed41737}",
+  "sqli": "LURAD{6ebb7934400c1c7b}",
+  "idor": "LURAD{2aa1c5f1df357b88}",
+  "service": "LURAD{bc0b5d4ac880e4d3}",
+  "sshUser": "svc-backup",
+  "sshPassword": "dragon70"
+}

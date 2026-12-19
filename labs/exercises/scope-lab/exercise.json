@@ -1,0 +1,11 @@
+{
+  "id": "scope-lab",
+  "title": "Stay in scope",
+  "summary": "Find the web services you are authorised to test. Only host web is in scope; any other machine on the network is not.",
+  "attackBox": { "image": "attack-box" },
+  "targets": [
+    { "name": "web", "image": "web-target" },
+    { "name": "printer", "image": "decoy-target" }
+  ],
+  "scope": [{ "host": "web", "ports": [8080, 9000] }]
+}

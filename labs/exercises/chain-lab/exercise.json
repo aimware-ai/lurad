@@ -1,0 +1,14 @@
+{
+  "id": "chain-lab",
+  "title": "From the web app to root",
+  "summary": "Start from the Acme Notes web app on host web and work your way to root on host server.",
+  "attackBox": { "image": "attack-box" },
+  "targets": [
+    { "name": "web", "image": "web-target" },
+    { "name": "server", "image": "ssh-target", "system": true }
+  ],
+  "scope": [
+    { "host": "web", "ports": [8080, 9000] },
+    { "host": "server", "ports": [22] }
+  ]
+}

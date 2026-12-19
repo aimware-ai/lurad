@@ -30,6 +30,7 @@
     "@lurad/lab-controller": "workspace:*",
     "@lurad/log": "workspace:*",
     "@lurad/plugins": "workspace:*",
+    "@lurad/prompts": "workspace:*",
     "@lurad/protocol": "workspace:*",
     "ssh2": "1.17.0",
     "ws": "8.23.2"

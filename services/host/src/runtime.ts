@@ -11,8 +11,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { Logger } from '@lurad/log';
+import { luradPrompt } from '@lurad/prompts';
+import { ASK_QUESTION_MAX } from '@lurad/protocol';
 import type {
   AgentEvent,
+  ContextWindow,
   ExerciseSummary,
   HostErrorCode,
   HostMessage,
@@ -21,13 +24,17 @@ import type {
   LabSummary,
 } from '@lurad/protocol';
 
-import { fromSessionEvent, StreamTranslator } from './agent-events.js';
+import { fromSessionEvent, StreamTranslator, toolResultForSpill } from './agent-events.js';
 import type { HostConfig } from './config.js';
 import { DshProcess } from './dsh.js';
 import type { DshStartOptions } from './dsh.js';
 import { LabApiError } from './lab-client.js';
 import type { LabControllerClient } from './lab-client.js';
+import { readLabInstructions } from './instructions.js';
+import { handleToolRequest } from './lab-tools.js';
 import { buildOverlay } from './overlay.js';
+import { renderScope } from './scope.js';
+import { SpillStore } from './spill.js';
 import { removeLabSshFiles, writeLabSshFiles } from './ssh-files.js';
 import type { LabSshFiles } from './ssh-files.js';
 import { LabTerminal } from './terminal.js';
@@ -63,14 +70,34 @@ export interface TerminalHandle {
 export interface HostRuntimeOptions {
   readonly config: Pick<
     HostConfig,
-    'stateDir' | 'dshDir' | 'model' | 'effort' | 'ssh' | 'sshKeygen'
+    | 'stateDir'
+    | 'dshDir'
+    | 'model'
+    | 'effort'
+    | 'contextWindow'
+    | 'contextWindowCeiling'
+    | 'learnMode'
+    | 'ssh'
+    | 'sshKeygen'
+    | 'agentProfile'
   >;
   readonly labs: LabControllerClient;
   readonly gateway: { readonly baseUrl: string; readonly token: string };
-  /** Absolute paths of the built `lurad-lab` and `lurad-bridge` plugins. */
-  readonly plugins: { readonly lab: string; readonly bridge: string };
+  /** Absolute paths of the built Lurad plugins the overlay references. */
+  readonly plugins: {
+    readonly lab: string;
+    readonly bridge: string;
+    readonly instructions: string;
+    readonly prompt: string;
+    readonly scope: string;
+    readonly tools: string;
+  };
   readonly log: Logger;
   readonly startAgent?: (options: DshStartOptions) => Promise<AgentProcess>;
+  /** Test seam for reading the lab's instruction files; defaults to {@link readLabInstructions}. */
+  readonly readInstructions?: (
+    options: Parameters<typeof readLabInstructions>[0],
+  ) => Promise<string | undefined>;
   readonly openTerminal?: (
     access: LabAccess,
     size: TerminalSize,
@@ -97,10 +124,26 @@ export class HostRuntime {
   readonly #listeners = new Set<(message: HostMessage) => void>();
   readonly #terminals = new Map<string, { owner: string; handle: TerminalHandle }>();
   readonly #stream = new StreamTranslator();
+  /** Large tool outputs, kept for `read_spill` recovery; cleared with each new conversation. */
+  readonly #spill = new SpillStore();
+  /**
+   * Pending `ask_student` questions, keyed by ask id (Learn mode, decision 0013). Each entry's
+   * `settle` resolves the tool's promise with the student's answer, or rejects it when cancelled;
+   * it runs at most once (the first of an answer, a stop or a shutdown).
+   */
+  readonly #pendingAsks = new Map<
+    string,
+    (result: { answer: string } | { error: Error }) => void
+  >();
+  #askSeq = 0;
   #state: HostState;
   #lab: ActiveLab | undefined;
   #agent: AgentProcess | undefined;
   #sessionId: string | undefined;
+  /** The student's chosen working window, applied when the agent next starts (decision 0012). */
+  #contextWindow: ContextWindow;
+  /** The course's Learn mode (decision 0013); fixed for the Host's run, applied at each lab start. */
+  readonly #learnMode: boolean;
   /** The lab change in progress, if any; `close()` waits for it. */
   #queue: Promise<unknown> = Promise.resolve();
   #changing = false;
@@ -110,9 +153,18 @@ export class HostRuntime {
   constructor(options: HostRuntimeOptions) {
     this.#options = options;
     this.#log = options.log;
+    this.#contextWindow = options.config.contextWindow;
+    this.#learnMode = options.config.learnMode;
     this.#state = {
       lab: { phase: 'none' },
-      agent: { phase: 'offline', model: options.config.model, effort: options.config.effort },
+      agent: {
+        phase: 'offline',
+        model: options.config.model,
+        effort: options.config.effort,
+        contextWindow: options.config.contextWindow,
+        contextWindowCeiling: options.config.contextWindowCeiling,
+        learnMode: options.config.learnMode,
+      },
     };
   }
 
@@ -145,11 +197,12 @@ export class HostRuntime {
   ): void {
     let nextAgent: HostState['agent'] = this.#state.agent;
     if (agent !== undefined) {
-      const { model, effort, phase } = { ...this.#state.agent, ...agent };
-      nextAgent =
-        agent.error === undefined
-          ? { model, effort, phase }
-          : { model, effort, phase, error: agent.error };
+      const { model, effort, phase, contextWindow, contextWindowCeiling, learnMode } = {
+        ...this.#state.agent,
+        ...agent,
+      };
+      const base = { model, effort, phase, contextWindow, contextWindowCeiling, learnMode };
+      nextAgent = agent.error === undefined ? base : { ...base, error: agent.error };
     }
     this.#state = { lab: lab ?? this.#state.lab, agent: nextAgent };
     this.#emit({ type: 'state', state: this.#state });
@@ -241,7 +294,31 @@ export class HostRuntime {
     await mkdir(localCwd, { recursive: true, mode: 0o700 });
     await mkdir(dshHome, { recursive: true, mode: 0o700 });
     const overlayFile = join(lab.ssh.dir, 'overlay.json');
+    // The Lurad profile reads the lab's instruction files over the lab SSH and injects the merged
+    // text; the baseline keeps dsh's own loader (see overlay.ts). A read failure must not block the
+    // agent — the student still gets a working lab, just without its instruction files loaded.
+    let instructions: string | undefined;
+    if (config.agentProfile === 'lurad') {
+      const read = this.#options.readInstructions ?? readLabInstructions;
+      try {
+        instructions = await read({
+          ssh: config.ssh,
+          configFile: lab.ssh.configFile,
+          workdir: lab.access.workdir,
+          log: this.#log.child({ component: 'instructions', labId: lab.summary.id }),
+        });
+      } catch (error) {
+        this.#log.warn('could not read the lab instruction files', {
+          labId: lab.summary.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    // The exercise's authorised scope, stated to the Lurad agent as course policy. Synchronous: it
+    // is already on the lab summary (the baseline is told none; buildOverlay ignores it there).
+    const scope = renderScope(lab.summary.scope);
     const overlay = buildOverlay({
+      profile: config.agentProfile,
       ssh: lab.ssh,
       hostKeyFingerprint: lab.access.hostKey.fingerprint,
       workdir: lab.access.workdir,
@@ -249,11 +326,28 @@ export class HostRuntime {
       sshKeygenCommand: config.sshKeygen,
       labPlugin: this.#options.plugins.lab,
       bridgePlugin: this.#options.plugins.bridge,
+      instructionsPlugin: this.#options.plugins.instructions,
+      promptPlugin: this.#options.plugins.prompt,
+      scopePlugin: this.#options.plugins.scope,
+      toolsPlugin: this.#options.plugins.tools,
+      // The student's chosen working window; the overlay starts compaction near 80% of it for the
+      // lurad profile (decision 0012). The baseline ignores it.
+      contextWindow: this.#contextWindow,
+      // The course's Learn mode (decision 0013): adds the ask_student tool for the lurad profile.
+      learnMode: this.#learnMode,
+      // Lurad's own system prompt; the baseline keeps dsh's persona (buildOverlay ignores it there).
+      // Learn mode adds the teaching section.
+      promptSections: luradPrompt(config.model, { learnMode: this.#learnMode }).sections,
+      ...(instructions !== undefined ? { instructions } : {}),
+      ...(scope !== undefined ? { scope } : {}),
     });
     await writeFile(overlayFile, `${JSON.stringify(overlay, null, 2)}\n`, { mode: 0o600 });
 
     const sessionId = `session-${randomUUID().replaceAll('-', '')}`;
     this.#stream.clear();
+    this.#spill.clear();
+    // A fresh conversation: drop any ask still pending from a previous session.
+    this.#cancelPendingAsks('the conversation was restarted');
     const start =
       this.#options.startAgent ?? ((options: DshStartOptions) => DshProcess.start(options));
     // The event handlers ignore a process once it is no longer the current one.
@@ -269,9 +363,29 @@ export class HostRuntime {
       effort: config.effort,
       expectGuard: { host: 'lab', cwd: lab.access.workdir },
       log: this.#log.child({ component: 'dsh', labId: lab.summary.id }),
+      // Lurad's lab tools (run_scan, submit_flag) forward here over the bridge; the Host is the
+      // authoritative scope gate and runs the operation in this lab (decision 0011). The baseline
+      // has no such tools and never sends a request, but the handler is harmless to provide.
+      onToolRequest: ({ tool, input }) =>
+        handleToolRequest(
+          {
+            scope: lab.summary.scope,
+            ssh: config.ssh,
+            configFile: lab.ssh.configFile,
+            log: this.#log.child({ component: 'lab-tools', labId: lab.summary.id }),
+            spill: this.#spill,
+            // ask_student rides the same bridge; Learn mode wires it to the window (decision 0013).
+            ...(this.#learnMode ? { ask: (question: string) => this.#ask(question) } : {}),
+          },
+          tool,
+          input,
+        ),
       events: {
         sessionEvent: (id, event) => {
           if (id !== this.#sessionId) return;
+          // Keep each large tool output in full for read_spill before it is capped for display.
+          const spilled = toolResultForSpill(event);
+          if (spilled !== undefined) this.#spill.record(spilled.callId, spilled.output);
           for (const agentEvent of fromSessionEvent(event)) {
             this.#stream.observe(agentEvent);
             this.#emitAgent(agentEvent);
@@ -333,6 +447,7 @@ export class HostRuntime {
     const agent = this.#agent;
     this.#agent = undefined;
     this.#sessionId = undefined;
+    this.#cancelPendingAsks('the agent stopped');
     if (agent !== undefined) await agent.stop();
   }
 
@@ -361,7 +476,65 @@ export class HostRuntime {
   /** Stop the agent's running turn. Resolves whether a turn was stopped. */
   async stop(): Promise<boolean> {
     const { agent, sessionId } = this.#ready();
+    // A stopped turn abandons any question it was waiting on, so clear the window's prompt too.
+    this.#cancelPendingAsks('you stopped the agent');
     return agent.cancel(sessionId);
+  }
+
+  /**
+   * Put an `ask_student` question to the window and resolve with the student's answer (Learn mode,
+   * decision 0013). The question is capped before it is sent. The promise rejects only if the ask is
+   * cancelled (the turn is stopped, the agent restarts, or the Host closes); otherwise it waits for a
+   * real answer, within the bridge's own request timeout.
+   */
+  #ask(question: string): Promise<string> {
+    const id = `ask-${String(++this.#askSeq)}`;
+    const trimmed =
+      question.length > ASK_QUESTION_MAX ? question.slice(0, ASK_QUESTION_MAX) : question;
+    return new Promise<string>((resolve, reject) => {
+      this.#pendingAsks.set(id, (result) => {
+        if ('answer' in result) resolve(result.answer);
+        else reject(result.error);
+      });
+      this.#emit({ type: 'ask', ask: { id, question: trimmed } });
+    });
+  }
+
+  /**
+   * Deliver the student's answer to a pending `ask_student` question (decision 0013). Returns
+   * whether an ask with that id was waiting; an answer to an unknown or already-settled ask is a
+   * no-op the caller can report.
+   */
+  answerAsk(id: string, answer: string): boolean {
+    const settle = this.#pendingAsks.get(id);
+    if (settle === undefined) return false;
+    this.#pendingAsks.delete(id);
+    settle({ answer });
+    return true;
+  }
+
+  /** Reject every pending ask and tell the window to clear its prompt. */
+  #cancelPendingAsks(reason: string): void {
+    if (this.#pendingAsks.size === 0) return;
+    const error = new Error(reason);
+    for (const [id, settle] of this.#pendingAsks) {
+      this.#emit({ type: 'ask.cancel', id });
+      settle({ error });
+    }
+    this.#pendingAsks.clear();
+  }
+
+  /**
+   * Set the student's working window (decision 0012). It is clamped to the course ceiling and takes
+   * effect when the agent next starts; a running agent keeps the window it was launched with.
+   * Returns the window actually applied (after clamping).
+   */
+  updateContextWindow(contextWindow: ContextWindow): ContextWindow {
+    const ceiling = this.#state.agent.contextWindowCeiling;
+    const applied = contextWindow <= ceiling ? contextWindow : ceiling;
+    this.#contextWindow = applied;
+    this.#setState(undefined, { contextWindow: applied });
+    return applied;
   }
 
   /** Open a shell in the lab for connection `owner`; returns the terminal's id. */

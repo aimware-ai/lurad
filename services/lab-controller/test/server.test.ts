@@ -28,6 +28,7 @@ const lab: LabSummary = {
   createdAt: '2026-12-17T00:00:00.000Z',
   workdir: '/home/student/work',
   machines: [],
+  scope: [],
 };
 
 let server: Server;
