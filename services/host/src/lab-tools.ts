@@ -17,7 +17,7 @@ import { spawn } from 'node:child_process';
 
 import type { Logger } from '@lurad/log';
 import type { ToolBridgeResult } from '@lurad/plugins/bridge';
-import { READ_SPILL, RUN_SCAN, SUBMIT_FLAG } from '@lurad/plugins/tools';
+import { ASK_STUDENT, READ_SPILL, RUN_SCAN, SUBMIT_FLAG } from '@lurad/plugins/tools';
 import type { ScopeEntry } from '@lurad/protocol';
 
 import { childEnv } from './env.js';
@@ -37,6 +37,12 @@ export interface LabToolsOptions {
   readonly log: Logger;
   /** The spill store `read_spill` recovers from (decision 0012). Absent for the baseline profile. */
   readonly spill?: SpillStore;
+  /**
+   * Put an `ask_student` question to the window and resolve with the student's answer (Learn mode,
+   * decision 0013). Rejects if the ask is cancelled (the turn stopped or the lab changed). Absent
+   * when Learn mode is off, so the tool is refused.
+   */
+  readonly ask?: (question: string) => Promise<string>;
   /** Timeout for a scan, in milliseconds; defaults to 60s. */
   readonly timeoutMs?: number;
   /**
@@ -248,6 +254,28 @@ function readSpill(options: LabToolsOptions, input: unknown): ToolBridgeResult {
   return { ok: true, value: result };
 }
 
+/** Put a question to the student and wait for their answer (Learn mode, decision 0013). */
+async function askStudent(options: LabToolsOptions, input: unknown): Promise<ToolBridgeResult> {
+  const question =
+    typeof input === 'object' && input !== null
+      ? (input as Record<string, unknown>).question
+      : undefined;
+  if (typeof question !== 'string' || question.trim().length === 0) {
+    return { ok: false, reason: 'ask_student needs a non-empty "question"' };
+  }
+  if (options.ask === undefined) {
+    return { ok: false, reason: 'ask_student is only available in Learn mode' };
+  }
+  try {
+    const answer = await options.ask(question);
+    options.log.info('ask_student answered', { questionBytes: question.length });
+    return { ok: true, value: { answer } };
+  } catch (error) {
+    // The ask was cancelled (turn stopped, lab changed) or could not be delivered.
+    return { ok: false, reason: `the student did not answer: ${describe(error)}` };
+  }
+}
+
 /**
  * Answer one `tool.request` from `lurad-tools`. Always resolves (never throws), so the bridge can
  * always write a `tool.result`: a refusal is `{ ok: false }`, a success carries the tool's value.
@@ -264,6 +292,8 @@ export async function handleToolRequest(
       return submitFlag(options, input);
     case READ_SPILL:
       return readSpill(options, input);
+    case ASK_STUDENT:
+      return askStudent(options, input);
     default:
       options.log.warn('ignored a tool request for an unknown tool', { tool });
       return { ok: false, reason: `unknown lab tool "${tool}"` };

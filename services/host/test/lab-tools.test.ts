@@ -1,6 +1,6 @@
 import { createLogger } from '@lurad/log';
 import type { ToolBridgeResult } from '@lurad/plugins/bridge';
-import { READ_SPILL, RUN_SCAN, SUBMIT_FLAG } from '@lurad/plugins/tools';
+import { ASK_STUDENT, READ_SPILL, RUN_SCAN, SUBMIT_FLAG } from '@lurad/plugins/tools';
 import type { ScopeEntry } from '@lurad/protocol';
 import { describe, expect, it } from 'vitest';
 
@@ -179,6 +179,40 @@ describe('handleToolRequest read_spill', () => {
   it('refuses when no spill store is configured (the baseline)', async () => {
     const result = await handleToolRequest(options(), READ_SPILL, { id: 'call-7' });
     expect(result).toHaveProperty('ok', false);
+  });
+});
+
+describe('handleToolRequest ask_student', () => {
+  it('asks the student and returns their answer', async () => {
+    const asked: string[] = [];
+    const ask = (question: string): Promise<string> => {
+      asked.push(question);
+      return Promise.resolve('port 8080');
+    };
+    const result = await handleToolRequest(options({ ask }), ASK_STUDENT, {
+      question: 'Which port is open?',
+    });
+    expect(asked).toEqual(['Which port is open?']);
+    expect(result).toEqual({ ok: true, value: { answer: 'port 8080' } });
+  });
+
+  it('refuses a missing or blank question', async () => {
+    const ask = () => Promise.resolve('x');
+    expect(await handleToolRequest(options({ ask }), ASK_STUDENT, {})).toHaveProperty('ok', false);
+    expect(
+      await handleToolRequest(options({ ask }), ASK_STUDENT, { question: '  ' }),
+    ).toHaveProperty('ok', false);
+  });
+
+  it('refuses when Learn mode is off (no ask handler)', async () => {
+    const result = await handleToolRequest(options(), ASK_STUDENT, { question: 'q' });
+    expect(refusal(result)).toContain('Learn mode');
+  });
+
+  it('reports a refusal when the ask is cancelled', async () => {
+    const ask = () => Promise.reject(new Error('you stopped the agent'));
+    const result = await handleToolRequest(options({ ask }), ASK_STUDENT, { question: 'q' });
+    expect(refusal(result)).toContain('you stopped the agent');
   });
 });
 

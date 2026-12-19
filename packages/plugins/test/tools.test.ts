@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest';
 import type { LuradBridge, ToolBridgeResult } from '../src/bridge.js';
 import {
   apply,
+  ASK_STUDENT,
   LURAD_TOOL_NAMES,
+  parseToolsConfig,
   READ_SPILL,
   RUN_SCAN,
   SUBMIT_FLAG,
+  TEACH_TOOL_NAMES,
   ToolInputError,
   ToolRequestError,
 } from '../src/tools.js';
@@ -32,6 +35,7 @@ interface Call {
 
 function harness(
   answer: ToolBridgeResult = { ok: true, value: { host: 'web', scanned: [8080], open: [8080] } },
+  learnMode = false,
 ) {
   const calls: Call[] = [];
   const bridge: LuradBridge = {
@@ -50,7 +54,7 @@ function harness(
     },
     luradBridge: bridge,
   };
-  apply(ctx);
+  apply(ctx, learnMode ? { learnMode: true } : undefined);
   const tool = (name: string): Registered => {
     const found = registered.find((entry) => entry.name === name);
     if (found === undefined) throw new Error(`tool ${name} was not registered`);
@@ -82,6 +86,56 @@ describe('apply', () => {
     expect(params.properties.target?.type).toBe('string');
     expect(params.properties.ports?.type).toBe('array');
     expect(params.properties.ports?.items?.type).toBe('integer');
+  });
+});
+
+describe('learn mode', () => {
+  it('registers ask_student only when learn mode is on', () => {
+    expect(harness().registered.some((entry) => entry.name === ASK_STUDENT)).toBe(false);
+    const learn = harness(undefined, true);
+    expect(learn.registered.map((entry) => entry.name).sort()).toEqual(
+      [...LURAD_TOOL_NAMES, ...TEACH_TOOL_NAMES].sort(),
+    );
+    expect(learn.tool(ASK_STUDENT).host).toBe('independent');
+  });
+
+  it('parses its config, defaulting to off', () => {
+    expect(parseToolsConfig(undefined)).toEqual({ learnMode: false });
+    expect(parseToolsConfig({})).toEqual({ learnMode: false });
+    expect(parseToolsConfig({ learnMode: true })).toEqual({ learnMode: true });
+    // Only a strict boolean true turns it on.
+    expect(parseToolsConfig({ learnMode: 'yes' })).toEqual({ learnMode: false });
+  });
+});
+
+describe('ask_student execute', () => {
+  it('forwards the question and returns the answer', async () => {
+    const h = harness({ ok: true, value: { answer: 'port 8080' } }, true);
+    const value = await h.tool(ASK_STUDENT).execute({ question: 'Which port is open?' }, h.exec);
+    expect(h.calls).toEqual([{ tool: ASK_STUDENT, input: { question: 'Which port is open?' } }]);
+    expect(value).toEqual({ answer: 'port 8080' });
+  });
+
+  it('rejects a missing or blank question without calling the bridge', async () => {
+    const h = harness(undefined, true);
+    const ask = h.tool(ASK_STUDENT);
+    await expect(ask.execute({}, h.exec)).rejects.toBeInstanceOf(ToolInputError);
+    await expect(ask.execute({ question: '  ' }, h.exec)).rejects.toBeInstanceOf(ToolInputError);
+    expect(h.calls).toHaveLength(0);
+  });
+
+  it('throws the Host refusal as a tool error', async () => {
+    const h = harness({ ok: false, reason: 'ask_student is only available in Learn mode' }, true);
+    await expect(h.tool(ASK_STUDENT).execute({ question: 'q' }, h.exec)).rejects.toBeInstanceOf(
+      ToolRequestError,
+    );
+  });
+
+  it('renders the answer as text', () => {
+    const ask = harness(undefined, true).tool(ASK_STUDENT);
+    expect(ask.output.render({ question: 'q' }, { answer: '8080' })).toEqual([
+      { type: 'text', text: 'The student answered: 8080' },
+    ]);
   });
 });
 

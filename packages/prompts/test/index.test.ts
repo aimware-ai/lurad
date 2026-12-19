@@ -34,4 +34,16 @@ describe('luradPrompt', () => {
   it('is byte-stable: the same call returns the same sections', () => {
     expect(luradPrompt('deepseek-flash')).toEqual(prompt);
   });
+
+  it('adds the teaching section only in Learn mode, keeping the order ascending', () => {
+    const learn = luradPrompt('deepseek-flash', { learnMode: true });
+    const names = learn.sections.map((section) => section.name);
+    expect(names).toContain('lurad:learn');
+    expect(prompt.sections.map((section) => section.name)).not.toContain('lurad:learn');
+    const orders = learn.sections.map((section) => section.order);
+    expect(orders).toEqual([...orders].sort((a, b) => a - b));
+    const text = learn.sections.find((section) => section.name === 'lurad:learn')?.text ?? '';
+    expect(text).toContain('TODO(student)');
+    expect(text).toContain('ask_student');
+  });
 });

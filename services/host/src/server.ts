@@ -174,6 +174,11 @@ export async function startHostServer(options: HostServerOptions): Promise<HostS
             contextWindow: runtime.updateContextWindow(message.contextWindow),
           });
           return;
+        case 'ask.answer':
+          reply(message.requestId, {
+            accepted: runtime.answerAsk(message.id, message.answer),
+          });
+          return;
         case 'terminal.open': {
           // Output is held until the window has the reply naming the terminal. A shell can
           // print before `openTerminal` returns its id, so held messages are built afterwards.

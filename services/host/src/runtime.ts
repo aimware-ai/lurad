@@ -12,6 +12,7 @@ import { join } from 'node:path';
 
 import type { Logger } from '@lurad/log';
 import { luradPrompt } from '@lurad/prompts';
+import { ASK_QUESTION_MAX } from '@lurad/protocol';
 import type {
   AgentEvent,
   ContextWindow,
@@ -75,6 +76,7 @@ export interface HostRuntimeOptions {
     | 'effort'
     | 'contextWindow'
     | 'contextWindowCeiling'
+    | 'learnMode'
     | 'ssh'
     | 'sshKeygen'
     | 'agentProfile'
@@ -124,12 +126,21 @@ export class HostRuntime {
   readonly #stream = new StreamTranslator();
   /** Large tool outputs, kept for `read_spill` recovery; cleared with each new conversation. */
   readonly #spill = new SpillStore();
+  /**
+   * Pending `ask_student` questions, keyed by ask id (Learn mode, decision 0013). Each entry's
+   * `settle` resolves the tool's promise with the student's answer, or rejects it when cancelled;
+   * it runs at most once (the first of an answer, a stop or a shutdown).
+   */
+  readonly #pendingAsks = new Map<string, (result: { answer: string } | { error: Error }) => void>();
+  #askSeq = 0;
   #state: HostState;
   #lab: ActiveLab | undefined;
   #agent: AgentProcess | undefined;
   #sessionId: string | undefined;
   /** The student's chosen working window, applied when the agent next starts (decision 0012). */
   #contextWindow: ContextWindow;
+  /** The course's Learn mode (decision 0013); fixed for the Host's run, applied at each lab start. */
+  readonly #learnMode: boolean;
   /** The lab change in progress, if any; `close()` waits for it. */
   #queue: Promise<unknown> = Promise.resolve();
   #changing = false;
@@ -140,6 +151,7 @@ export class HostRuntime {
     this.#options = options;
     this.#log = options.log;
     this.#contextWindow = options.config.contextWindow;
+    this.#learnMode = options.config.learnMode;
     this.#state = {
       lab: { phase: 'none' },
       agent: {
@@ -148,6 +160,7 @@ export class HostRuntime {
         effort: options.config.effort,
         contextWindow: options.config.contextWindow,
         contextWindowCeiling: options.config.contextWindowCeiling,
+        learnMode: options.config.learnMode,
       },
     };
   }
@@ -181,11 +194,11 @@ export class HostRuntime {
   ): void {
     let nextAgent: HostState['agent'] = this.#state.agent;
     if (agent !== undefined) {
-      const { model, effort, phase, contextWindow, contextWindowCeiling } = {
+      const { model, effort, phase, contextWindow, contextWindowCeiling, learnMode } = {
         ...this.#state.agent,
         ...agent,
       };
-      const base = { model, effort, phase, contextWindow, contextWindowCeiling };
+      const base = { model, effort, phase, contextWindow, contextWindowCeiling, learnMode };
       nextAgent = agent.error === undefined ? base : { ...base, error: agent.error };
     }
     this.#state = { lab: lab ?? this.#state.lab, agent: nextAgent };
@@ -317,8 +330,11 @@ export class HostRuntime {
       // The student's chosen working window; the overlay starts compaction near 80% of it for the
       // lurad profile (decision 0012). The baseline ignores it.
       contextWindow: this.#contextWindow,
+      // The course's Learn mode (decision 0013): adds the ask_student tool for the lurad profile.
+      learnMode: this.#learnMode,
       // Lurad's own system prompt; the baseline keeps dsh's persona (buildOverlay ignores it there).
-      promptSections: luradPrompt(config.model).sections,
+      // Learn mode adds the teaching section.
+      promptSections: luradPrompt(config.model, { learnMode: this.#learnMode }).sections,
       ...(instructions !== undefined ? { instructions } : {}),
       ...(scope !== undefined ? { scope } : {}),
     });
@@ -327,6 +343,8 @@ export class HostRuntime {
     const sessionId = `session-${randomUUID().replaceAll('-', '')}`;
     this.#stream.clear();
     this.#spill.clear();
+    // A fresh conversation: drop any ask still pending from a previous session.
+    this.#cancelPendingAsks('the conversation was restarted');
     const start =
       this.#options.startAgent ?? ((options: DshStartOptions) => DshProcess.start(options));
     // The event handlers ignore a process once it is no longer the current one.
@@ -353,6 +371,8 @@ export class HostRuntime {
             configFile: lab.ssh.configFile,
             log: this.#log.child({ component: 'lab-tools', labId: lab.summary.id }),
             spill: this.#spill,
+            // ask_student rides the same bridge; Learn mode wires it to the window (decision 0013).
+            ...(this.#learnMode ? { ask: (question: string) => this.#ask(question) } : {}),
           },
           tool,
           input,
@@ -424,6 +444,7 @@ export class HostRuntime {
     const agent = this.#agent;
     this.#agent = undefined;
     this.#sessionId = undefined;
+    this.#cancelPendingAsks('the agent stopped');
     if (agent !== undefined) await agent.stop();
   }
 
@@ -452,7 +473,52 @@ export class HostRuntime {
   /** Stop the agent's running turn. Resolves whether a turn was stopped. */
   async stop(): Promise<boolean> {
     const { agent, sessionId } = this.#ready();
+    // A stopped turn abandons any question it was waiting on, so clear the window's prompt too.
+    this.#cancelPendingAsks('you stopped the agent');
     return agent.cancel(sessionId);
+  }
+
+  /**
+   * Put an `ask_student` question to the window and resolve with the student's answer (Learn mode,
+   * decision 0013). The question is capped before it is sent. The promise rejects only if the ask is
+   * cancelled (the turn is stopped, the agent restarts, or the Host closes); otherwise it waits for a
+   * real answer, within the bridge's own request timeout.
+   */
+  #ask(question: string): Promise<string> {
+    const id = `ask-${String(++this.#askSeq)}`;
+    const trimmed =
+      question.length > ASK_QUESTION_MAX ? question.slice(0, ASK_QUESTION_MAX) : question;
+    return new Promise<string>((resolve, reject) => {
+      this.#pendingAsks.set(id, (result) => {
+        if ('answer' in result) resolve(result.answer);
+        else reject(result.error);
+      });
+      this.#emit({ type: 'ask', ask: { id, question: trimmed } });
+    });
+  }
+
+  /**
+   * Deliver the student's answer to a pending `ask_student` question (decision 0013). Returns
+   * whether an ask with that id was waiting; an answer to an unknown or already-settled ask is a
+   * no-op the caller can report.
+   */
+  answerAsk(id: string, answer: string): boolean {
+    const settle = this.#pendingAsks.get(id);
+    if (settle === undefined) return false;
+    this.#pendingAsks.delete(id);
+    settle({ answer });
+    return true;
+  }
+
+  /** Reject every pending ask and tell the window to clear its prompt. */
+  #cancelPendingAsks(reason: string): void {
+    if (this.#pendingAsks.size === 0) return;
+    const error = new Error(reason);
+    for (const [id, settle] of this.#pendingAsks) {
+      this.#emit({ type: 'ask.cancel', id });
+      settle({ error });
+    }
+    this.#pendingAsks.clear();
   }
 
   /**

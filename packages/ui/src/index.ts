@@ -4,6 +4,8 @@
  */
 export { AgentSignal } from './agent-signal/agent-signal';
 export type { AgentSignalProps, AgentSignalState } from './agent-signal/agent-signal';
+export { AskPrompt } from './ask-prompt/ask-prompt';
+export type { AskPromptProps } from './ask-prompt/ask-prompt';
 export { Button } from './button/button';
 export type { ButtonProps, ButtonVariant } from './button/button';
 export { Composer } from './composer/composer';

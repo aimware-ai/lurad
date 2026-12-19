@@ -148,6 +148,10 @@ work that needs the college's hardware or decisions.
 - Right after a visibility change, GitHub refuses pushes as "Repository ... is disabled" for
   about 20 seconds. Wait and retry.
 - On Windows, the repo uses LF line endings (`.gitattributes`); do not let editors rewrite them.
+- Add a new visual-gallery frame (`apps/desktop/src/renderer/gallery.tsx`) at the END of the list,
+  not between existing frames: a frame shifts the sub-pixel position of every frame below it, which
+  changes their text antialiasing and breaks their snapshots. Keep `FRAMES` in `gallery.spec.ts` in
+  the same order (the names-match test is order-sensitive).
 - Windows `ssh.exe` exits 255 silently without `ProgramData` in its environment; keep it in
   `services/host/src/env.ts`'s allowlist. An inherited pipe used both ways deadlocks on Windows,
   so the dsh bridge uses one pipe per direction (decision 0006).

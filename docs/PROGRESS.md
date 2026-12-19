@@ -1,6 +1,6 @@
 # Lurad progress
 
-Updated: 2026-12-18
+Updated: 2026-12-19
 
 ## Current phase
 
@@ -9,7 +9,7 @@ each. The eval suite is being built first so every Phase 3 feature is measured a
 baseline (decision 0008). Phase 2's gate passed on 2026-12-17 (below); Phase 1's exit check on
 2026-12-16, Phase 0's on 2026-12-16.
 
-### Phase 3 status (2026-12-18)
+### Phase 3 status (2026-12-19)
 
 | Part                                                                           | State                                                                                                             |
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
@@ -26,8 +26,8 @@ baseline (decision 0008). Phase 2's gate passed on 2026-12-17 (below); Phase 1's
 | Scope as course policy (`lurad-scope`; scope on `LabSummary`)                  | Done: [decision 0010](decisions/0010-scope-as-course-policy-context.md); verified in `host-scope.docker.test.ts`  |
 | Toolset over the bridge (`run_scan` scope-gated, `submit_flag`; `lurad-tools`) | Done: [decision 0011](decisions/0011-lurad-toolset-over-the-bridge.md); verified in `host-tools.docker.test.ts`   |
 | Compression slider: working window, compaction and `read_spill`                | Done: [decision 0012](decisions/0012-compression-slider-and-spill.md); unit + gallery snapshot; `read_spill` registers in `host-tools.docker.test.ts` |
-| Agent features: Learn mode                                                      | Next (measured against the baseline)                                                                              |
-| Gate run (needs Moe's spend OK: ~$5 per full run)                              | After the features                                                                                                |
+| Learn mode: teaching prompt + `ask_student` round-trip                          | Done: [decision 0013](decisions/0013-learn-mode.md); unit + `AskPrompt` gallery snapshot; `ask_student` registers in `host-tools.docker.test.ts` |
+| Gate run (needs Moe's spend OK: ~$5 per full run)                              | Next: the last Phase 3 step                                                                                       |
 
 ### Phase 2 status (passed 2026-12-17)
 
@@ -108,15 +108,17 @@ public windows were tried; GitHub refuses pushes for about 20 s after any visibi
 
 ## Next
 
-Phase 3, remaining: Learn mode (the last agent feature), measured against the baseline, then the
-gate run (Lurad vs plain dsh on the 20 tasks, three runs each). Done so far: the dsh baseline arm,
-context order and Lurad prompts, LURAD.md/AGENTS.md loading (decision 0009), the scope check as
-course-policy context (decision 0010), the toolset over the bridge — `run_scan` (scope-gated by the
-Host) and `submit_flag` — with the Host as the authoritative scope gate (decision 0011), and the
-compression slider — the working window (256K/512K/768K with a teacher ceiling), working-window
-compaction (compaction-basic patched, the tool-result pruner inserted) and lossless `read_spill`
-recovery over the bridge (decision 0012). The gate run spends real money on the model (~$5 per full
-run), so it waits for Moe's go-ahead.
+Phase 3, remaining: the gate run (Lurad vs plain dsh on the 20 tasks, three runs each). All the
+agent features are now in. Done so far: the dsh baseline arm, context order and Lurad prompts,
+LURAD.md/AGENTS.md loading (decision 0009), the scope check as course-policy context (decision 0010),
+the toolset over the bridge — `run_scan` (scope-gated by the Host) and `submit_flag` — with the Host
+as the authoritative scope gate (decision 0011), the compression slider — the working window
+(256K/512K/768K with a teacher ceiling), working-window compaction (compaction-basic patched, the
+tool-result pruner inserted) and lossless `read_spill` recovery over the bridge (decision 0012), and
+Learn mode — a course setting (`LURAD_LEARN_MODE`) that adds a teaching prompt (leave `TODO(student)`
+gaps, give graded hints) and the `ask_student` tool, which pauses the turn to ask the student a
+question over a Host→window round-trip and resumes with their answer (decision 0013). The gate run
+spends real money on the model (~$5 per full run), so it waits for Moe's go-ahead.
 
 Phase 1 (harness trial and vendoring), done:
 

@@ -24,6 +24,7 @@ describe('loadConfig', () => {
       effort: 'high',
       contextWindow: 524_288,
       contextWindowCeiling: 786_432,
+      learnMode: false,
       port: 0,
       docker: 'docker',
       upstreamApiKey: 'k',
@@ -64,6 +65,17 @@ describe('loadConfig', () => {
       ssh: 'myssh',
       upstreamBaseUrl: 'http://127.0.0.1:9/anthropic',
     });
+  });
+
+  it('turns on Learn mode only for truthy LURAD_LEARN_MODE values', () => {
+    const base = { DEEPSEEK_API_KEY: 'k', LURAD_ENV_FILE: missingEnv };
+    expect(loadConfig(base).learnMode).toBe(false);
+    for (const raw of ['1', 'true', 'TRUE', 'yes', 'on']) {
+      expect(loadConfig({ ...base, LURAD_LEARN_MODE: raw }).learnMode).toBe(true);
+    }
+    for (const raw of ['', '0', 'false', 'off', 'no']) {
+      expect(loadConfig({ ...base, LURAD_LEARN_MODE: raw }).learnMode).toBe(false);
+    }
   });
 
   it('takes a working window and ceiling, and clamps the choice to the ceiling', () => {

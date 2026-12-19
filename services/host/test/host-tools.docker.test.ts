@@ -109,8 +109,12 @@ beforeAll(async () => {
     LURAD_HOME: home,
     LURAD_GATEWAY_UPSTREAM_URL: upstream.baseUrl,
     // No LURAD_AGENT_PROFILE: the default is the shipped Lurad profile.
+    // Learn mode on, so ask_student is registered and verified against the real harness too
+    // (decision 0013); the scripted model drives run_scan regardless of the teaching prompt.
+    LURAD_LEARN_MODE: '1',
   });
   expect(config.agentProfile).toBe('lurad');
+  expect(config.learnMode).toBe(true);
   dockerCmd = config.docker;
   const running = await startHost({
     config,
@@ -141,7 +145,7 @@ afterAll(async () => {
 });
 
 describe('Lurad toolset over the bridge', () => {
-  it('offers run_scan, submit_flag and read_spill to the model', async () => {
+  it('offers run_scan, submit_flag, read_spill and ask_student to the model', async () => {
     await request({ type: 'chat.send', text: 'Hello, are you ready?' });
     await waitUntil(
       'a model request',
@@ -152,11 +156,13 @@ describe('Lurad toolset over the bridge', () => {
       (r) => r.path === '/anthropic/v1/messages',
     );
     const tools = JSON.stringify((first?.body as { tools?: unknown } | undefined)?.tools ?? []);
-    // All three register against the real harness in the lurad profile; a malformed definition
-    // would stop the plugin activating and the Host would not have started.
+    // All register against the real harness in the lurad profile; a malformed definition would
+    // stop the plugin activating and the Host would not have started. ask_student is present
+    // because this run is in Learn mode (decision 0013).
     expect(tools).toContain('run_scan');
     expect(tools).toContain('submit_flag');
     expect(tools).toContain('read_spill');
+    expect(tools).toContain('ask_student');
   });
 
   it('runs an in-scope run_scan in the lab and returns the open port', async () => {

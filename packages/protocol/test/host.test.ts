@@ -19,6 +19,7 @@ describe('parseClientMessage', () => {
     { type: 'chat.send', requestId: 'r4', text: 'scan the target' },
     { type: 'chat.stop', requestId: 'r5' },
     { type: 'settings.update', requestId: 'r5b', contextWindow: 524_288 },
+    { type: 'ask.answer', requestId: 'r5c', id: 'ask-1', answer: 'the open port is 8080' },
     { type: 'terminal.open', requestId: 'r6', cols: 80, rows: 24 },
     { type: 'terminal.input', terminalId: 't1', data: 'ls\r' },
     { type: 'terminal.resize', terminalId: 't12', cols: 120, rows: 40 },
@@ -57,6 +58,16 @@ describe('parseClientMessage', () => {
     [
       'a window of the wrong type',
       JSON.stringify({ type: 'settings.update', requestId: 'r', contextWindow: '512K' }),
+      'r',
+    ],
+    [
+      'an ask answer with a malformed id',
+      JSON.stringify({ type: 'ask.answer', requestId: 'r', id: 'a b', answer: 'x' }),
+      'r',
+    ],
+    [
+      'an empty ask answer',
+      JSON.stringify({ type: 'ask.answer', requestId: 'r', id: 'ask-1', answer: '' }),
       'r',
     ],
     [
@@ -109,6 +120,10 @@ describe('isContextWindow', () => {
 describe('parseHostMessage', () => {
   it('accepts known envelopes and rejects others', () => {
     expect(parseHostMessage('{"type":"state","state":{}}').type).toBe('state');
+    expect(
+      parseHostMessage('{"type":"ask","ask":{"id":"ask-1","question":"Which port?"}}').type,
+    ).toBe('ask');
+    expect(parseHostMessage('{"type":"ask.cancel","id":"ask-1"}').type).toBe('ask.cancel');
     expect(() => parseHostMessage('{"type":"nope"}')).toThrow(TypeError);
     expect(() => parseHostMessage('[]')).toThrow(TypeError);
   });

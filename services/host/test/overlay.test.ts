@@ -15,10 +15,12 @@ const make = (
   instructions?: string,
   scope?: string,
   contextWindow: ContextWindow = DEFAULT_CONTEXT_WINDOW,
+  learnMode = false,
 ) =>
   buildOverlay({
     profile,
     contextWindow,
+    learnMode,
     ssh: {
       dir: 'C:\\state\\labs\\lab-1',
       configFile: 'C:\\state\\labs\\lab-1\\config',
@@ -203,6 +205,49 @@ describe('buildOverlay', () => {
     expect(
       make('dsh-baseline').some((entry) => 'id' in entry && entry.id === 'system-prompt'),
     ).toBe(false);
+  });
+});
+
+describe('buildOverlay learn mode', () => {
+  const learn = make('lurad', undefined, undefined, DEFAULT_CONTEXT_WINDOW, true);
+  const learnInserts = learn.flatMap((entry) => ('insert' in entry ? entry.insert : []));
+  const learnById = (id: string) => learnInserts.find((entry) => entry.id === id);
+
+  it('gives lurad-tools the learn-mode config so it registers ask_student', () => {
+    expect(learnById('lurad-tools')).toEqual({
+      id: 'lurad-tools',
+      name: 'C:/repo/packages/plugins/dist/tools.js',
+      config: { learnMode: true },
+    });
+  });
+
+  it('lists ask_student as an independent tool only in learn mode', () => {
+    expect(learnById('lurad-lab')?.config?.independentTools).toEqual([
+      'run_scan',
+      'submit_flag',
+      'read_spill',
+      'ask_student',
+    ]);
+  });
+
+  it('leaves the toolset insert byte-identical when learn mode is off', () => {
+    expect(byId('lurad-tools')).toEqual({
+      id: 'lurad-tools',
+      name: 'C:/repo/packages/plugins/dist/tools.js',
+    });
+    expect(byId('lurad-lab')?.config?.independentTools).toEqual([
+      'run_scan',
+      'submit_flag',
+      'read_spill',
+    ]);
+  });
+
+  it('never gives the baseline ask_student, even nominally in learn mode', () => {
+    const baselineLearn = make('dsh-baseline', undefined, undefined, DEFAULT_CONTEXT_WINDOW, true);
+    const baselineLab = baselineLearn
+      .flatMap((entry) => ('insert' in entry ? entry.insert : []))
+      .find((entry) => entry.id === 'lurad-lab');
+    expect(baselineLab?.config?.independentTools).toBeUndefined();
   });
 });
 

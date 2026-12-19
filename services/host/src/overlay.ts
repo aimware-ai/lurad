@@ -29,7 +29,7 @@
  *
  * The file is JSON, which YAML reads as-is, so no value needs YAML quoting.
  */
-import { LURAD_TOOL_NAMES } from '@lurad/plugins/tools';
+import { LURAD_TOOL_NAMES, TEACH_TOOL_NAMES } from '@lurad/plugins/tools';
 import type { ContextWindow } from '@lurad/protocol';
 
 import type { AgentProfile } from './config.js';
@@ -60,6 +60,12 @@ export interface OverlayOptions {
    * ignores it and keeps stock dsh compaction.
    */
   readonly contextWindow: ContextWindow;
+  /**
+   * The course's Learn mode, for the `lurad` profile (decision 0013). When on, the overlay gives
+   * `lurad-tools` the `ask_student` tool and lists it in `lurad-lab`'s `independentTools`; the
+   * teaching prompt section is passed in through {@link promptSections}. The baseline ignores it.
+   */
+  readonly learnMode: boolean;
   /**
    * The merged `AGENTS.md`/`LURAD.md` text the Host read from the lab, for the `lurad` profile.
    * Omitted when no instruction file is present; the baseline ignores it.
@@ -212,10 +218,13 @@ export function buildOverlay(options: OverlayOptions): OverlayEntry[] {
 
   // Lurad's lab tools (run_scan, submit_flag) are `independent`, which lurad-lab's guard denies
   // unless the names are listed. Only the lurad profile registers them, so only it allows them; the
-  // baseline keeps an empty list, so its guard is unchanged.
+  // baseline keeps an empty list, so its guard is unchanged. Learn mode adds ask_student (decision
+  // 0013), so it is listed only then.
   const labConfig: Record<string, unknown> = { host: LAB_HOST_ALIAS, cwd: options.workdir };
   if (options.profile === 'lurad') {
-    labConfig.independentTools = [...LURAD_TOOL_NAMES];
+    labConfig.independentTools = options.learnMode
+      ? [...LURAD_TOOL_NAMES, ...TEACH_TOOL_NAMES]
+      : [...LURAD_TOOL_NAMES];
   }
   inserts.push(
     {
@@ -231,9 +240,14 @@ export function buildOverlay(options: OverlayOptions): OverlayEntry[] {
   );
 
   // Lurad's toolset forwards its lab tools to the Host over lurad-bridge (decision 0011). It injects
-  // `luradBridge`, so it is inserted after the bridge. The baseline gets no Lurad tools.
+  // `luradBridge`, so it is inserted after the bridge. The baseline gets no Lurad tools. In Learn
+  // mode it also registers ask_student (decision 0013); off, the insert is byte-identical to before.
   if (options.profile === 'lurad') {
-    inserts.push({ id: 'lurad-tools', name: slash(options.toolsPlugin) });
+    inserts.push({
+      id: 'lurad-tools',
+      name: slash(options.toolsPlugin),
+      ...(options.learnMode ? { config: { learnMode: true } } : {}),
+    });
   }
 
   // Lurad's compression slider: insert dsh's tool-output trimmer (spec step 1; sdk-minimal omits it)

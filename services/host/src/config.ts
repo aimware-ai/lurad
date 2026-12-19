@@ -8,6 +8,9 @@
  * - `LURAD_CONTEXT_WINDOW` (student's working window, default 524288) and
  *   `LURAD_CONTEXT_WINDOW_CEILING` (course ceiling, default 786432): token counts, each one of the
  *   256K/512K/768K stops; the choice is clamped to the ceiling (decision 0012).
+ * - `LURAD_LEARN_MODE` (default off): the course's teaching mode. When on, the agent coaches
+ *   instead of solving and gets the `ask_student` tool (decision 0013). A course setting, not a
+ *   student toggle.
  * - `LURAD_HOST_PORT` (default 0, any free port).
  * - `LURAD_DSH_DIR` (default `<repo>/vendor/dsh`), `LURAD_LABS_DIR` (default `<repo>/labs`).
  * - `LURAD_DOCKER` (default `docker`), `LURAD_SSH` and `LURAD_SSH_KEYGEN` (default: Windows'
@@ -54,6 +57,8 @@ export interface HostConfig {
   readonly contextWindow: ContextWindow;
   /** The course profile's ceiling the slider may not exceed (decision 0012). */
   readonly contextWindowCeiling: ContextWindow;
+  /** The course's Learn mode: the agent coaches rather than solving (decision 0013). */
+  readonly learnMode: boolean;
   readonly port: number;
   readonly docker: string;
   readonly ssh: string;
@@ -81,6 +86,11 @@ function windowEnv(
   const value = Number(raw);
   if (!isContextWindow(value)) throw new Error(`${name} must be one of ${stops}`);
   return value;
+}
+
+/** Read a boolean env var: `1`, `true`, `yes`, `on` (any case) are true; anything else is false. */
+function boolEnv(raw: string | undefined): boolean {
+  return raw !== undefined && ['1', 'true', 'yes', 'on'].includes(raw.trim().toLowerCase());
 }
 
 function defaultSsh(tool: 'ssh' | 'ssh-keygen', env: NodeJS.ProcessEnv): string {
@@ -159,6 +169,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): HostConfig {
     effort: effort as Effort,
     contextWindow,
     contextWindowCeiling,
+    learnMode: boolEnv(env.LURAD_LEARN_MODE),
     port,
     docker: env.LURAD_DOCKER !== undefined && env.LURAD_DOCKER !== '' ? env.LURAD_DOCKER : 'docker',
     ssh:

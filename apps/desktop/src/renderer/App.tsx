@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 
 import {
   AgentSignal,
+  AskPrompt,
   Button,
   Composer,
   ContextSlider,
@@ -122,6 +123,10 @@ export function App() {
   const terminalId = useRef<string | undefined>(undefined);
   const terminalSize = useRef({ cols: 80, rows: 24 });
   const [terminalOpen, setTerminalOpen] = useState(false);
+  // The agent's pending ask_student question, if any (Learn mode, decision 0013).
+  const [ask, setAsk] = useState<{ readonly id: string; readonly question: string } | undefined>(
+    undefined,
+  );
   const nextProblem = useRef(1);
 
   const report = useCallback((title: string, error: unknown) => {
@@ -143,6 +148,15 @@ export function App() {
           setTerminalOpen(false);
           terminal.current?.write('\r\n\x1b[2m[session ended]\x1b[0m\r\n');
         }
+        return;
+      }
+      // Learn mode: the agent asked a question, or the Host retracted a pending one (decision 0013).
+      if (message.type === 'ask') {
+        setAsk(message.ask);
+        return;
+      }
+      if (message.type === 'ask.cancel') {
+        setAsk((current) => (current?.id === message.id ? undefined : current));
         return;
       }
       dispatch({ type: 'host', message });
@@ -252,6 +266,19 @@ export function App() {
       report('The memory setting was not changed', error);
     });
   };
+  // Send the student's answer to the agent's question; restore the card if it does not go through.
+  const answer = (text: string) => {
+    const current = ask;
+    if (current === undefined) return true;
+    setAsk(undefined);
+    client
+      .request({ type: 'ask.answer', id: current.id, answer: text })
+      .catch((error: unknown) => {
+        report('Your answer was not sent', error);
+        setAsk((pending) => pending ?? current);
+      });
+    return true;
+  };
 
   const signal = agentSignal(view);
   const agent = view.host?.agent;
@@ -275,6 +302,11 @@ export function App() {
           <StatusBadge tone={labTone} subject="Lab">
             {labWord}
           </StatusBadge>
+          {agent?.learnMode === true && (
+            <StatusBadge tone="good" subject="Mode">
+              Learn
+            </StatusBadge>
+          )}
         </div>
         <div className={styles.signal}>
           <AgentSignal state={signal.state} label={signal.label} />
@@ -370,6 +402,14 @@ export function App() {
                   >
                     {view.entries.map(renderEntry)}
                   </Transcript>
+                  {ask !== undefined && (
+                    <AskPrompt
+                      question={ask.question}
+                      onAnswer={answer}
+                      disabled={!connected}
+                      maxLength={HOST_LIMITS.askAnswer}
+                    />
+                  )}
                   <Composer
                     onSend={send}
                     onStop={stop}

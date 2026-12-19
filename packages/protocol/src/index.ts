@@ -12,6 +12,7 @@ export type {
   ScopeEntry,
 } from './lab.js';
 export {
+  ASK_QUESTION_MAX,
   ClientMessageError,
   CONTEXT_WINDOWS,
   DEFAULT_CONTEXT_WINDOW,
@@ -27,6 +28,7 @@ export {
 export type {
   AgentEvent,
   AgentPhase,
+  AskPrompt,
   ClientMessage,
   ClientNotice,
   ClientRequest,

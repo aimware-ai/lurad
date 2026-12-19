@@ -22,6 +22,7 @@ const FRAMES = [
   'panel',
   'split',
   'terminal',
+  'ask-prompt',
 ] as const;
 
 let app: ElectronApplication;
