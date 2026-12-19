@@ -6,10 +6,18 @@
  * the gateway and the Lab Controller, which builds the hello-lab on Docker. The gateway's
  * upstream is the Host tests' scripted model, which answers the scan prompt with a bash call
  * running nmap against the lab's target. Needs Docker, `ssh` and `pnpm dsh:prepare`.
+ *
+ * The window starts the first exercise it is offered (`exercises[0]`). Phase 3 added more
+ * exercises to `labs/exercises`, and one of them (`chain-lab`) now sorts before `hello-lab`, so
+ * the default exercise would no longer be the one this gate scans (`target`, port 8080). To keep
+ * the gate deterministic we point the Host at a fixture labs directory that contains only
+ * hello-lab (its images are shared with the real tree through a link, so the built image is the
+ * same and stays cached).
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { expect, test } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -18,18 +26,37 @@ import { SCAN_MARK, startFakeModel } from '../../../../services/host/test/fake-m
 import type { FakeModel } from '../../../../services/host/test/fake-model.js';
 import { launchWindow } from '../launch.js';
 
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+
 let model: FakeModel | undefined;
 let app: ElectronApplication | undefined;
 let page: Page;
 let home: string;
+let labs: string;
 
 test.beforeAll(async () => {
   model = await startFakeModel();
   home = mkdtempSync(join(tmpdir(), 'lurad-window-e2e-'));
+
+  // A labs directory holding only hello-lab, so the window's default exercise is the one this
+  // gate scans. The exercise is copied (it is tiny); the images directory is linked, so the
+  // Lab Controller builds from the real Dockerfiles and reuses the cached images.
+  labs = mkdtempSync(join(tmpdir(), 'lurad-window-labs-'));
+  mkdirSync(join(labs, 'exercises'), { recursive: true });
+  cpSync(join(repoRoot, 'labs', 'exercises', 'hello-lab'), join(labs, 'exercises', 'hello-lab'), {
+    recursive: true,
+  });
+  symlinkSync(
+    join(repoRoot, 'labs', 'images'),
+    join(labs, 'images'),
+    process.platform === 'win32' ? 'junction' : 'dir',
+  );
+
   app = await launchWindow({
     DEEPSEEK_API_KEY: 'fake-upstream-key-for-window-e2e',
     LURAD_ENV_FILE: join(home, 'none.env'),
     LURAD_HOME: home,
+    LURAD_LABS_DIR: labs,
     LURAD_GATEWAY_UPSTREAM_URL: model.baseUrl,
   });
   page = await app.firstWindow();
@@ -43,6 +70,9 @@ test.afterAll(async () => {
   await app?.close();
   await model?.close();
   rmSync(home, { recursive: true, force: true });
+  // Remove the images link first so the real images tree is never followed into.
+  rmSync(join(labs, 'images'), { recursive: false, force: true });
+  rmSync(labs, { recursive: true, force: true });
 });
 
 test('the agent scans inside the lab and the result streams into the window', async () => {
