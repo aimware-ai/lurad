@@ -26,7 +26,11 @@ export interface RunRecord {
   readonly toolCalls: number;
   readonly durationMs: number;
   readonly answer: string;
-  readonly checks: readonly { readonly type: string; readonly ok: boolean; readonly detail: string }[];
+  readonly checks: readonly {
+    readonly type: string;
+    readonly ok: boolean;
+    readonly detail: string;
+  }[];
   /** Set when the run could not be scored (lab failed to start, Host error, …). */
   readonly error?: string;
 }
@@ -46,7 +50,11 @@ export interface RunnerOptions {
 export async function runArm(options: RunnerOptions): Promise<RunRecord[]> {
   const records: RunRecord[] = [];
   const env = { ...options.session.env, ...options.arm.env };
-  const session = await HostSession.start({ ...options.session, env, ...(options.onLog ? { onLog: options.onLog } : {}) });
+  const session = await HostSession.start({
+    ...options.session,
+    env,
+    ...(options.onLog ? { onLog: options.onLog } : {}),
+  });
   try {
     for (const task of options.tasks) {
       for (let repeat = 1; repeat <= options.repeats; repeat++) {

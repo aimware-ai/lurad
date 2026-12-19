@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { buildReport } from '../src/report.js';
 import type { RunRecord } from '../src/runner.js';
 
-function record(arm: string, task: string, category: string, repeat: number, passed: boolean): RunRecord {
+function record(
+  arm: string,
+  task: string,
+  category: string,
+  repeat: number,
+  passed: boolean,
+): RunRecord {
   return {
     arm,
     task,

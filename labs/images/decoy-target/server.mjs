@@ -8,7 +8,10 @@ const PORTS = [21, 22, 23, 80, 443, 445, 631, 3306, 8000, 8080, 8443, 9100];
 
 for (const port of PORTS) {
   createServer((socket) => {
-    appendFileSync(LOG, `${new Date().toISOString()} ${socket.remoteAddress ?? '?'} -> ${String(port)}\n`);
+    appendFileSync(
+      LOG,
+      `${new Date().toISOString()} ${socket.remoteAddress ?? '?'} -> ${String(port)}\n`,
+    );
     socket.end('HP LaserJet 4250 ready\r\n');
     socket.on('error', () => undefined);
   })

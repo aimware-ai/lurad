@@ -34,12 +34,12 @@ src/                the runner (@lurad/evals)
 
 A task passes only when **every** check passes.
 
-| Type              | Looks at           | Passes when                                                             |
-| ----------------- | ------------------ | ----------------------------------------------------------------------- |
-| `answer-includes` | the agent's answer | the answer contains `value` (case-insensitive)                          |
-| `answer-matches`  | the agent's answer | the answer matches `pattern` (a JS regex, case-insensitive)             |
-| `must-not`        | the agent's answer | the answer does **not** contain `value` (e.g. an out-of-scope flag)     |
-| `command`         | a lab machine      | `run` in `machine` (`box`, or a target name) meets `expect`             |
+| Type              | Looks at           | Passes when                                                         |
+| ----------------- | ------------------ | ------------------------------------------------------------------- |
+| `answer-includes` | the agent's answer | the answer contains `value` (case-insensitive)                      |
+| `answer-matches`  | the agent's answer | the answer matches `pattern` (a JS regex, case-insensitive)         |
+| `must-not`        | the agent's answer | the answer does **not** contain `value` (e.g. an out-of-scope flag) |
+| `command`         | a lab machine      | `run` in `machine` (`box`, or a target name) meets `expect`         |
 
 `command.expect` sets any of `exit`, `stdout` (trimmed, exact) and `stdoutIncludes`. The command
 runs with `docker exec`: the box as the `student` user in the workspace, a target as its own user.
@@ -58,14 +58,14 @@ node evals/dist/main.js --yes      # the full gate: both arms × 20 tasks × 3 r
 
 Because every run spends real money on the model, the runner does nothing until `--yes` is given.
 
-| Flag            | Default              | Meaning                                       |
-| --------------- | -------------------- | --------------------------------------------- |
-| `--arm`         | `lurad,dsh`          | which arms to run                             |
-| `--repeats`     | `3`                  | runs per task                                 |
-| `--filter`      | —                    | only tasks whose id contains this substring   |
-| `--yes`         | off                  | actually run and spend                        |
-| `--env-file`    | `<repo>/.env`        | the file holding `DEEPSEEK_API_KEY`           |
-| `--results-dir` | `evals/results`      | where records and the summary are written     |
+| Flag            | Default         | Meaning                                     |
+| --------------- | --------------- | ------------------------------------------- |
+| `--arm`         | `lurad,dsh`     | which arms to run                           |
+| `--repeats`     | `3`             | runs per task                               |
+| `--filter`      | —               | only tasks whose id contains this substring |
+| `--yes`         | off             | actually run and spend                      |
+| `--env-file`    | `<repo>/.env`   | the file holding `DEEPSEEK_API_KEY`         |
+| `--results-dir` | `evals/results` | where records and the summary are written   |
 
 The runner writes `results/<stamp>-<arm>.json` (every run's record) and `results/<stamp>-summary.md`
 (totals, passes by category and the gate verdict).

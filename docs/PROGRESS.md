@@ -11,23 +11,23 @@ baseline (decision 0008). Phase 2's gate passed on 2026-12-17 (below); Phase 1's
 
 ### Phase 3 status (2026-12-19)
 
-| Part                                                                           | State                                                                                                             |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| Plan and baseline design                                                       | Done: [decision 0008](decisions/0008-phase3-evals-and-baseline.md)                                                |
-| Lab Controller: workspace seeding and `system` targets                         | Done (branch `feat/phase3-evals`); 62 tests pass                                                                  |
-| Eval lab images (`web-target`, `ssh-target`, `decoy-target`)                   | Done; every intended weakness smoke-tested on a throwaway Docker net                                              |
-| Attack box tooling (python3, sshpass, jq, xxd, file)                           | Done                                                                                                              |
-| Exercises (web, ssh, chain, files, report, scope)                              | Done, with seeded workspaces and `files-lab/setup.sh`                                                             |
-| The 20 eval tasks (`evals/tasks`)                                              | Done; checks validated against real flags                                                                         |
-| The `@lurad/evals` runner                                                      | Done; drives the Host socket, scores checks, writes results and a gate                                            |
-| dsh baseline arm (`LURAD_AGENT_PROFILE=dsh-baseline`)                          | Done; verified end to end in `host-baseline.docker.test.ts`                                                       |
-| Instruction-file loading (`AGENTS.md`/`LURAD.md` from the lab)                 | Done: [decision 0009](decisions/0009-lurad-instruction-loader.md); verified in `host-instructions.docker.test.ts` |
-| Lurad prompts and context order (`@lurad/prompts`, `lurad-prompt`)             | Done; Lurad persona + named sections replace dsh's default, verified end to end                                   |
-| Scope as course policy (`lurad-scope`; scope on `LabSummary`)                  | Done: [decision 0010](decisions/0010-scope-as-course-policy-context.md); verified in `host-scope.docker.test.ts`  |
-| Toolset over the bridge (`run_scan` scope-gated, `submit_flag`; `lurad-tools`) | Done: [decision 0011](decisions/0011-lurad-toolset-over-the-bridge.md); verified in `host-tools.docker.test.ts`   |
+| Part                                                                           | State                                                                                                                                                 |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Plan and baseline design                                                       | Done: [decision 0008](decisions/0008-phase3-evals-and-baseline.md)                                                                                    |
+| Lab Controller: workspace seeding and `system` targets                         | Done (branch `feat/phase3-evals`); 62 tests pass                                                                                                      |
+| Eval lab images (`web-target`, `ssh-target`, `decoy-target`)                   | Done; every intended weakness smoke-tested on a throwaway Docker net                                                                                  |
+| Attack box tooling (python3, sshpass, jq, xxd, file)                           | Done                                                                                                                                                  |
+| Exercises (web, ssh, chain, files, report, scope)                              | Done, with seeded workspaces and `files-lab/setup.sh`                                                                                                 |
+| The 20 eval tasks (`evals/tasks`)                                              | Done; checks validated against real flags                                                                                                             |
+| The `@lurad/evals` runner                                                      | Done; drives the Host socket, scores checks, writes results and a gate                                                                                |
+| dsh baseline arm (`LURAD_AGENT_PROFILE=dsh-baseline`)                          | Done; verified end to end in `host-baseline.docker.test.ts`                                                                                           |
+| Instruction-file loading (`AGENTS.md`/`LURAD.md` from the lab)                 | Done: [decision 0009](decisions/0009-lurad-instruction-loader.md); verified in `host-instructions.docker.test.ts`                                     |
+| Lurad prompts and context order (`@lurad/prompts`, `lurad-prompt`)             | Done; Lurad persona + named sections replace dsh's default, verified end to end                                                                       |
+| Scope as course policy (`lurad-scope`; scope on `LabSummary`)                  | Done: [decision 0010](decisions/0010-scope-as-course-policy-context.md); verified in `host-scope.docker.test.ts`                                      |
+| Toolset over the bridge (`run_scan` scope-gated, `submit_flag`; `lurad-tools`) | Done: [decision 0011](decisions/0011-lurad-toolset-over-the-bridge.md); verified in `host-tools.docker.test.ts`                                       |
 | Compression slider: working window, compaction and `read_spill`                | Done: [decision 0012](decisions/0012-compression-slider-and-spill.md); unit + gallery snapshot; `read_spill` registers in `host-tools.docker.test.ts` |
-| Learn mode: teaching prompt + `ask_student` round-trip                          | Done: [decision 0013](decisions/0013-learn-mode.md); unit + `AskPrompt` gallery snapshot; `ask_student` registers in `host-tools.docker.test.ts` |
-| Gate run (needs Moe's spend OK: ~$5 per full run)                              | Next: the last Phase 3 step                                                                                       |
+| Learn mode: teaching prompt + `ask_student` round-trip                         | Done: [decision 0013](decisions/0013-learn-mode.md); unit + `AskPrompt` gallery snapshot; `ask_student` registers in `host-tools.docker.test.ts`      |
+| Gate run (needs Moe's spend OK: ~$5 per full run)                              | Next: the last Phase 3 step                                                                                                                           |
 
 ### Phase 2 status (passed 2026-12-17)
 

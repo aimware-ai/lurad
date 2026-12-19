@@ -3,7 +3,12 @@ import type { ContextWindow } from '@lurad/protocol';
 import { describe, expect, it } from 'vitest';
 
 import type { AgentProfile } from '../src/config.js';
-import { ATTACK_BOX_NODE, buildOverlay, compactionConfig, MODEL_CONTEXT_WINDOW } from '../src/overlay.js';
+import {
+  ATTACK_BOX_NODE,
+  buildOverlay,
+  compactionConfig,
+  MODEL_CONTEXT_WINDOW,
+} from '../src/overlay.js';
 
 const PROMPT_SECTIONS = [
   { name: 'lurad:identity', order: 0, text: 'You are Lurad.' },
@@ -275,23 +280,26 @@ describe('buildOverlay compression slider', () => {
       id: 'compaction-tool-result-pruner',
       name: '@deepseek-ai/dsh-compaction-tool-result-pruner',
     });
-    expect(
-      overlay512.find((entry) => 'id' in entry && entry.id === 'compaction-basic'),
-    ).toEqual({ id: 'compaction-basic', config: { thresholdRatio: 0.4, retainTokens: 83_886 } });
+    expect(overlay512.find((entry) => 'id' in entry && entry.id === 'compaction-basic')).toEqual({
+      id: 'compaction-basic',
+      config: { thresholdRatio: 0.4, retainTokens: 83_886 },
+    });
   });
 
   it('uses the given working window in the compaction patch', () => {
     const overlay256 = make('lurad', undefined, undefined, 262_144);
-    expect(
-      overlay256.find((entry) => 'id' in entry && entry.id === 'compaction-basic'),
-    ).toEqual({ id: 'compaction-basic', config: { thresholdRatio: 0.2, retainTokens: 41_943 } });
+    expect(overlay256.find((entry) => 'id' in entry && entry.id === 'compaction-basic')).toEqual({
+      id: 'compaction-basic',
+      config: { thresholdRatio: 0.2, retainTokens: 41_943 },
+    });
   });
 
   it('leaves the baseline stock dsh compaction (no pruner, no patch)', () => {
     const baseline = make('dsh-baseline');
     expect(
       baseline.some(
-        (entry) => 'insert' in entry && entry.insert.some((i) => i.id === 'compaction-tool-result-pruner'),
+        (entry) =>
+          'insert' in entry && entry.insert.some((i) => i.id === 'compaction-tool-result-pruner'),
       ),
     ).toBe(false);
     expect(baseline.some((entry) => 'id' in entry && entry.id === 'compaction-basic')).toBe(false);

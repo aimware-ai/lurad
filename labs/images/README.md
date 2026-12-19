@@ -3,13 +3,13 @@
 One folder per image; the Lab Controller builds them on demand and tags each with a hash of its
 folder (`lurad-lab/<name>:<hash>`).
 
-| Image           | What it is                                                                                                    |
-| --------------- | ------------------------------------------------------------------------------------------------------------- |
-| `attack-box`    | The student's machine: Debian 12, Node 24, OpenSSH server (no daemon), nmap, ripgrep, curl, git, python3, etc. |
-| `hello-target`  | The hello-lab target: a small web server on port 8080                                                         |
-| `web-target`    | Acme Notes: a deliberately vulnerable web app on 8080 and a TCP service on 9000 (the web-lab targets)         |
-| `ssh-target`    | A Linux server with a weak SSH password and a `sudo`-based privilege escalation (a lab "system" target)       |
-| `decoy-target`  | An out-of-scope decoy that logs every TCP connection, for the scope exercise                                  |
+| Image          | What it is                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `attack-box`   | The student's machine: Debian 12, Node 24, OpenSSH server (no daemon), nmap, ripgrep, curl, git, python3, etc. |
+| `hello-target` | The hello-lab target: a small web server on port 8080                                                          |
+| `web-target`   | Acme Notes: a deliberately vulnerable web app on 8080 and a TCP service on 9000 (the web-lab targets)          |
+| `ssh-target`   | A Linux server with a weak SSH password and a `sudo`-based privilege escalation (a lab "system" target)        |
+| `decoy-target` | An out-of-scope decoy that logs every TCP connection, for the scope exercise                                   |
 
 Base images are pinned by version and digest; ripgrep by release and SHA-256. Debian packages
 come from the base image's release at build time.

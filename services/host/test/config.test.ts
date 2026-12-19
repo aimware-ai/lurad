@@ -80,8 +80,11 @@ describe('loadConfig', () => {
 
   it('takes a working window and ceiling, and clamps the choice to the ceiling', () => {
     expect(
-      loadConfig({ DEEPSEEK_API_KEY: 'k', LURAD_ENV_FILE: missingEnv, LURAD_CONTEXT_WINDOW: '262144' })
-        .contextWindow,
+      loadConfig({
+        DEEPSEEK_API_KEY: 'k',
+        LURAD_ENV_FILE: missingEnv,
+        LURAD_CONTEXT_WINDOW: '262144',
+      }).contextWindow,
     ).toBe(262_144);
     const clamped = loadConfig({
       DEEPSEEK_API_KEY: 'k',
@@ -100,7 +103,10 @@ describe('loadConfig', () => {
     [{ DEEPSEEK_API_KEY: 'k', LURAD_HOME: 'relative/home' }, /LURAD_HOME/],
     [{ DEEPSEEK_API_KEY: 'k', LURAD_AGENT_PROFILE: 'elite' }, /LURAD_AGENT_PROFILE/],
     [{ DEEPSEEK_API_KEY: 'k', LURAD_CONTEXT_WINDOW: '100000' }, /LURAD_CONTEXT_WINDOW/],
-    [{ DEEPSEEK_API_KEY: 'k', LURAD_CONTEXT_WINDOW_CEILING: '999' }, /LURAD_CONTEXT_WINDOW_CEILING/],
+    [
+      { DEEPSEEK_API_KEY: 'k', LURAD_CONTEXT_WINDOW_CEILING: '999' },
+      /LURAD_CONTEXT_WINDOW_CEILING/,
+    ],
   ])('rejects %j', (env, message) => {
     expect(() => loadConfig(env)).toThrow(message);
   });

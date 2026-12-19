@@ -312,8 +312,8 @@ describe('parseScopeLabel', () => {
   });
 
   it('drops only the malformed entries, keeping the rest', () => {
-    expect(
-      parseScopeLabel('[{"host":"web","ports":[80]},{"host":"x","ports":[70000]}]'),
-    ).toEqual([{ host: 'web', ports: [80] }]);
+    expect(parseScopeLabel('[{"host":"web","ports":[80]},{"host":"x","ports":[70000]}]')).toEqual([
+      { host: 'web', ports: [80] },
+    ]);
   });
 });

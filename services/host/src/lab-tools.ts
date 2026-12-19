@@ -240,9 +240,7 @@ function submitFlag(options: LabToolsOptions, input: unknown): ToolBridgeResult 
 /** Return a tool output the harness shortened or dropped, by its tool call id (decision 0012). */
 function readSpill(options: LabToolsOptions, input: unknown): ToolBridgeResult {
   const id =
-    typeof input === 'object' && input !== null
-      ? (input as Record<string, unknown>).id
-      : undefined;
+    typeof input === 'object' && input !== null ? (input as Record<string, unknown>).id : undefined;
   if (typeof id !== 'string' || id === '') {
     return { ok: false, reason: 'read_spill needs the "id" of a tool call' };
   }

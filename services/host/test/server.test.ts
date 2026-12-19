@@ -207,10 +207,12 @@ describe('window socket requests', () => {
   it('updates the working window and reports it in state', async () => {
     const { server } = await setup();
     const client = await Client.connect(server);
-    expect(await client.request({ type: 'settings.update', contextWindow: 262_144 })).toMatchObject({
-      ok: true,
-      result: { contextWindow: 262_144 },
-    });
+    expect(await client.request({ type: 'settings.update', contextWindow: 262_144 })).toMatchObject(
+      {
+        ok: true,
+        result: { contextWindow: 262_144 },
+      },
+    );
     expect(
       client.messages.some((m) => m.type === 'state' && m.state.agent.contextWindow === 262_144),
     ).toBe(true);

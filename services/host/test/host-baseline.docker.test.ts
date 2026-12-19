@@ -42,7 +42,12 @@ function need<T>(value: T | undefined, name: string): T {
 
 const agentEvents = () => messages.flatMap((m) => (m.type === 'agent' ? [m.event] : []));
 
-async function waitUntil(what: string, check: () => boolean, timeout: number, interval = 100): Promise<void> {
+async function waitUntil(
+  what: string,
+  check: () => boolean,
+  timeout: number,
+  interval = 100,
+): Promise<void> {
   const deadline = Date.now() + timeout;
   while (!check()) {
     if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
@@ -60,7 +65,8 @@ async function request(body: Record<string, unknown>, timeout = 15_000) {
   );
   const reply = messages.find((m) => m.type === 'reply' && m.requestId === requestId);
   if (reply?.type !== 'reply') throw new Error('unreachable');
-  if (!reply.ok) throw new Error(`${String(body.type)} failed: ${reply.error.code}: ${reply.error.message}`);
+  if (!reply.ok)
+    throw new Error(`${String(body.type)} failed: ${reply.error.code}: ${reply.error.message}`);
   return reply.result as Record<string, unknown> | undefined;
 }
 
@@ -137,7 +143,9 @@ describe('Lurad Host with the dsh-baseline profile', () => {
   });
 
   it('sent its model requests through the gateway with the fixed sampling', () => {
-    const calls = need(model, 'the model').requests.filter((r) => r.path === '/anthropic/v1/messages');
+    const calls = need(model, 'the model').requests.filter(
+      (r) => r.path === '/anthropic/v1/messages',
+    );
     expect(calls.length).toBeGreaterThanOrEqual(2);
     for (const call of calls) {
       expect(call.headers['x-api-key']).toBe(UPSTREAM_KEY);

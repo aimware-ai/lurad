@@ -101,7 +101,9 @@ export function renderMarkdown(report: Report, meta: { date: string; repeats: nu
   lines.push(`# Eval results — ${meta.date}`, '');
   lines.push(`Each task run ${String(meta.repeats)} time(s).`, '');
   const categories = [
-    ...new Set(report.summaries.flatMap((summary) => summary.byCategory.map((cat) => cat.category))),
+    ...new Set(
+      report.summaries.flatMap((summary) => summary.byCategory.map((cat) => cat.category)),
+    ),
   ].sort();
 
   lines.push('## Totals', '');
@@ -139,7 +141,9 @@ export function renderMarkdown(report: Report, meta: { date: string; repeats: nu
   if (report.gate !== undefined) {
     const g = report.gate;
     lines.push('## Gate', '');
-    lines.push(`- Total: Lurad ${String(g.luradPasses)} vs baseline ${String(g.baselinePasses)} — ${g.totalRule ? 'pass' : 'fail'}`);
+    lines.push(
+      `- Total: Lurad ${String(g.luradPasses)} vs baseline ${String(g.baselinePasses)} — ${g.totalRule ? 'pass' : 'fail'}`,
+    );
     lines.push(
       `- No category lost: ${g.categoryRule ? 'pass' : `fail (${g.lostCategories.join(', ')})`}`,
     );

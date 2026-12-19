@@ -271,12 +271,10 @@ export function App() {
     const current = ask;
     if (current === undefined) return true;
     setAsk(undefined);
-    client
-      .request({ type: 'ask.answer', id: current.id, answer: text })
-      .catch((error: unknown) => {
-        report('Your answer was not sent', error);
-        setAsk((pending) => pending ?? current);
-      });
+    client.request({ type: 'ask.answer', id: current.id, answer: text }).catch((error: unknown) => {
+      report('Your answer was not sent', error);
+      setAsk((pending) => pending ?? current);
+    });
     return true;
   };
 

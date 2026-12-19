@@ -102,7 +102,8 @@ function parseArgs(argv: readonly string[], repoRoot: string): Options {
     }
   }
   for (const arm of options.arms) {
-    if (arm !== 'lurad' && arm !== 'dsh') throw new Error(`unknown arm "${arm}" (use lurad or dsh)`);
+    if (arm !== 'lurad' && arm !== 'dsh')
+      throw new Error(`unknown arm "${arm}" (use lurad or dsh)`);
   }
   return options;
 }

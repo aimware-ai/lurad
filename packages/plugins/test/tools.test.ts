@@ -232,6 +232,8 @@ describe('read_spill execute', () => {
     ]);
     expect(
       spill.output.render({ id: 'call-7' }, { ...recovered, bytes: 500_000, truncated: true }),
-    ).toEqual([{ type: 'text', text: 'the full output\n[recovered output capped; full size 500000 bytes]' }]);
+    ).toEqual([
+      { type: 'text', text: 'the full output\n[recovered output capped; full size 500000 bytes]' },
+    ]);
   });
 });

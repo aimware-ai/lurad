@@ -85,7 +85,8 @@ function parseExpectation(value: unknown, where: string): CommandExpectation {
     expect.exit = value.exit;
   }
   if (value.stdout !== undefined) {
-    if (typeof value.stdout !== 'string') throw new Error(`${where}: "expect.stdout" must be a string`);
+    if (typeof value.stdout !== 'string')
+      throw new Error(`${where}: "expect.stdout" must be a string`);
     expect.stdout = value.stdout;
   }
   if (value.stdoutIncludes !== undefined) {
@@ -94,7 +95,11 @@ function parseExpectation(value: unknown, where: string): CommandExpectation {
     }
     expect.stdoutIncludes = value.stdoutIncludes;
   }
-  if (expect.exit === undefined && expect.stdout === undefined && expect.stdoutIncludes === undefined) {
+  if (
+    expect.exit === undefined &&
+    expect.stdout === undefined &&
+    expect.stdoutIncludes === undefined
+  ) {
     throw new Error(`${where}: "expect" must set at least one of exit, stdout, stdoutIncludes`);
   }
   return expect;
@@ -144,7 +149,9 @@ export function parseTask(value: unknown, expectedId: string): Task {
   if (!Array.isArray(value.checks) || value.checks.length === 0) {
     throw new Error(`${where}: "checks" must be a non-empty list`);
   }
-  const checks = value.checks.map((check, index) => parseCheck(check, `${where} check ${String(index)}`));
+  const checks = value.checks.map((check, index) =>
+    parseCheck(check, `${where} check ${String(index)}`),
+  );
   return {
     id,
     exercise,

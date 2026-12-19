@@ -56,8 +56,7 @@ Verified against the pinned dsh source (`sdk-minimal/cordis.patch.yml`, `compact
 
 ## Decision
 
-- **Working window.** `ContextWindow` is one of 262144 / 524288 / 786432 (256K/512K/768K); default
-  524288. The course profile's **ceiling** and the student's **choice** are Host settings for now
+- **Working window.** `ContextWindow` is one of 262144 / 524288 / 786432 (256K/512K/768K); default 524288. The course profile's **ceiling** and the student's **choice** are Host settings for now
   (`LURAD_CONTEXT_WINDOW_CEILING`, `LURAD_CONTEXT_WINDOW`), the seam a Phase 4 instructor policy will
   feed; the choice is clamped to the ceiling. Both are reported in `HostState.agent`, and the window
   sets the choice with a `settings.update` request. It applies when the agent (re)starts — dsh is

@@ -131,7 +131,10 @@ export class HostRuntime {
    * `settle` resolves the tool's promise with the student's answer, or rejects it when cancelled;
    * it runs at most once (the first of an answer, a stop or a shutdown).
    */
-  readonly #pendingAsks = new Map<string, (result: { answer: string } | { error: Error }) => void>();
+  readonly #pendingAsks = new Map<
+    string,
+    (result: { answer: string } | { error: Error }) => void
+  >();
   #askSeq = 0;
   #state: HostState;
   #lab: ActiveLab | undefined;

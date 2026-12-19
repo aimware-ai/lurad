@@ -44,6 +44,7 @@ Option 3, and the eval suite is built before the Phase 3 features.
   "dsh's web tools off" holds by construction. The Lurad arm gets its own loader and features
   (Phase 3, step 6) on the same base instead. `host-baseline.docker.test.ts` runs the baseline
   end to end against the real harness with the scripted model.
+
 - **Lurad arm (`lurad`).** The Host as shipped, so every Phase 3 feature shows up in the score
   as it lands.
 - **Same everything else.** Same model (`deepseek-flash`), effort (high), sampling, gateway,

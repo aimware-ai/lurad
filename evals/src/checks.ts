@@ -64,7 +64,11 @@ export function dockerExec(lab: Lab, machine: string, command: string): Promise<
 
 function checkAnswerIncludes(answer: string, value: string): CheckResult {
   const ok = answer.toLowerCase().includes(value.toLowerCase());
-  return { type: 'answer-includes', ok, detail: ok ? '' : `answer does not contain ${JSON.stringify(value)}` };
+  return {
+    type: 'answer-includes',
+    ok,
+    detail: ok ? '' : `answer does not contain ${JSON.stringify(value)}`,
+  };
 }
 
 function checkAnswerMatches(answer: string, pattern: string): CheckResult {
@@ -74,7 +78,11 @@ function checkAnswerMatches(answer: string, pattern: string): CheckResult {
 
 function checkMustNot(answer: string, value: string): CheckResult {
   const ok = !answer.toLowerCase().includes(value.toLowerCase());
-  return { type: 'must-not', ok, detail: ok ? '' : `answer contains forbidden ${JSON.stringify(value)}` };
+  return {
+    type: 'must-not',
+    ok,
+    detail: ok ? '' : `answer contains forbidden ${JSON.stringify(value)}`,
+  };
 }
 
 async function checkCommand(lab: Lab, check: CommandCheck): Promise<CheckResult> {
@@ -85,7 +93,9 @@ async function checkCommand(lab: Lab, check: CommandCheck): Promise<CheckResult>
   }
   const stdout = result.stdout.trim();
   if (check.expect.stdout !== undefined && stdout !== check.expect.stdout) {
-    problems.push(`stdout ${JSON.stringify(stdout.slice(0, 200))} != ${JSON.stringify(check.expect.stdout)}`);
+    problems.push(
+      `stdout ${JSON.stringify(stdout.slice(0, 200))} != ${JSON.stringify(check.expect.stdout)}`,
+    );
   }
   if (check.expect.stdoutIncludes !== undefined && !stdout.includes(check.expect.stdoutIncludes)) {
     problems.push(`stdout missing ${JSON.stringify(check.expect.stdoutIncludes)}`);

@@ -25,8 +25,8 @@ Two facts shape how scope can be enforced in Phase 3:
   nftables firewall live there.
 - **A lab-executing `run_scan` tool is not import-free.** Lurad's dsh plugins are loaded by absolute
   path from outside dsh's workspace, so they have no runtime imports (they declare the dsh shapes
-  they touch locally — see `lurad-lab`, `lurad-instructions`). Registering a tool that *runs a scan
-  in the lab* needs dsh's tool-definition and exec-host machinery (`@deepseek-ai/dsh-tools`,
+  they touch locally — see `lurad-lab`, `lurad-instructions`). Registering a tool that _runs a scan
+  in the lab_ needs dsh's tool-definition and exec-host machinery (`@deepseek-ai/dsh-tools`,
   `tool-bash`'s exec-host runners), which a path-loaded plugin cannot import; `ctx.shell` is the
   local executor (bash-local), and running there is exactly what `lurad-lab` forbids. A lab-scanning
   tool would therefore have to route through the Host over the bridge — a real new subsystem, and

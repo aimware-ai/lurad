@@ -135,8 +135,6 @@ export function luradPrompt(model: string, options: LuradPromptOptions = {}): Lu
   // Keep the array in ascending `order` so it matches the base set's convention; dsh orders by
   // `order` regardless, but a consumer reading the array in order sees the teaching section in place.
   const sections =
-    options.learnMode === true
-      ? [...base, LEARN_SECTION].sort((a, b) => a.order - b.order)
-      : base;
+    options.learnMode === true ? [...base, LEARN_SECTION].sort((a, b) => a.order - b.order) : base;
   return { version: PROMPT_VERSION, sections };
 }

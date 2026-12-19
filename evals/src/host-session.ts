@@ -135,7 +135,11 @@ export class HostSession {
   }
 
   /** Wait until `predicate(state)` holds, or reject after `timeoutMs`. */
-  #waitForState(predicate: (state: HostState) => boolean, timeoutMs: number, what: string): Promise<void> {
+  #waitForState(
+    predicate: (state: HostState) => boolean,
+    timeoutMs: number,
+    what: string,
+  ): Promise<void> {
     if (predicate(this.#state)) return Promise.resolve();
     return new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -235,7 +239,10 @@ class AgentCollector {
 
   add(event: AgentEvent): void {
     if (event.type === 'assistant' && event.final) {
-      this.#answers.set(`${String(event.turn)}:${String(event.step)}:${String(event.index)}`, event.text);
+      this.#answers.set(
+        `${String(event.turn)}:${String(event.step)}:${String(event.index)}`,
+        event.text,
+      );
     } else if (event.type === 'tool_call' && event.final) {
       this.#seenCalls.add(event.callId);
     } else if (event.type === 'result') {
@@ -272,7 +279,10 @@ class AgentCollector {
 }
 
 /** Read the Host's `{ready,url}` line from stdout, or reject if it dies or is too slow. */
-function readReady(child: ChildProcessWithoutNullStreams, timeoutMs: number): Promise<{ url: string }> {
+function readReady(
+  child: ChildProcessWithoutNullStreams,
+  timeoutMs: number,
+): Promise<{ url: string }> {
   return new Promise((resolve, reject) => {
     const lines = createInterface({ input: child.stdout });
     const timer = setTimeout(() => {

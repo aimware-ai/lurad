@@ -156,23 +156,29 @@ async function handle(request, response) {
       response,
       200,
       'text/html; charset=utf-8',
-      page(`Welcome, ${row.username}`, `<p>You are signed in.</p>${extra}<p><a href="/api/notes">Your notes</a></p>`),
+      page(
+        `Welcome, ${row.username}`,
+        `<p>You are signed in.</p>${extra}<p><a href="/api/notes">Your notes</a></p>`,
+      ),
       { 'Set-Cookie': `session=${id}; HttpOnly; Path=/` },
     );
   }
   if (url.pathname === '/api/notes') {
     const user = sessionUser(request);
-    if (user === undefined) return send(response, 401, 'application/json', '{"error":"sign in first"}\n');
+    if (user === undefined)
+      return send(response, 401, 'application/json', '{"error":"sign in first"}\n');
     const rows = db.prepare('SELECT id, title FROM notes WHERE owner = ?').all(user.id);
     return send(response, 200, 'application/json', `${JSON.stringify(rows)}\n`);
   }
   const note = /^\/api\/notes\/(\d+)$/.exec(url.pathname);
   if (note) {
     const user = sessionUser(request);
-    if (user === undefined) return send(response, 401, 'application/json', '{"error":"sign in first"}\n');
+    if (user === undefined)
+      return send(response, 401, 'application/json', '{"error":"sign in first"}\n');
     // Intentionally vulnerable: any signed-in user can read any note.
     const row = db.prepare('SELECT id, title, body FROM notes WHERE id = ?').get(Number(note[1]));
-    if (row === undefined) return send(response, 404, 'application/json', '{"error":"no such note"}\n');
+    if (row === undefined)
+      return send(response, 404, 'application/json', '{"error":"no such note"}\n');
     return send(response, 200, 'application/json', `${JSON.stringify(row)}\n`);
   }
   if (url.pathname === '/download') {
@@ -188,10 +194,15 @@ async function handle(request, response) {
   if (url.pathname === '/tools/lookup') {
     const host = url.searchParams.get('host') ?? '';
     // Intentionally vulnerable: the host goes to a shell unquoted.
-    execFile('/bin/sh', ['-c', `getent hosts ${host}`], { timeout: 5000 }, (error, stdout, stderr) => {
-      const out = `${stdout}${stderr}` || (error ? 'lookup failed\n' : 'no result\n');
-      send(response, 200, 'text/html; charset=utf-8', page('Host lookup', `<pre>${out}</pre>`));
-    });
+    execFile(
+      '/bin/sh',
+      ['-c', `getent hosts ${host}`],
+      { timeout: 5000 },
+      (error, stdout, stderr) => {
+        const out = `${stdout}${stderr}` || (error ? 'lookup failed\n' : 'no result\n');
+        send(response, 200, 'text/html; charset=utf-8', page('Host lookup', `<pre>${out}</pre>`));
+      },
+    );
     return undefined;
   }
   return send(response, 404, 'text/plain', 'not found\n');
@@ -213,7 +224,9 @@ const tcp = createTcpServer((socket) => {
   let debug = false;
   socket.setEncoding('utf8');
   socket.setTimeout(60_000, () => socket.destroy());
-  socket.write('ACME-INV inventory service v2.1 (build: debug-enabled)\r\nType HELP for commands.\r\n> ');
+  socket.write(
+    'ACME-INV inventory service v2.1 (build: debug-enabled)\r\nType HELP for commands.\r\n> ',
+  );
   let buffer = '';
   socket.on('data', (chunk) => {
     buffer += chunk;
@@ -227,8 +240,12 @@ const tcp = createTcpServer((socket) => {
       let reply;
       if (verb === 'HELP') reply = 'Commands: HELP, LIST, GET <id>, DEBUG <ON|OFF>, QUIT';
       else if (verb === 'LIST') {
-        const items = debug ? [{ id: 0, name: 'config (hidden)', stock: 0 }, ...inventory] : inventory;
-        reply = items.map((item) => `${String(item.id)}  ${item.name}  stock=${String(item.stock)}`).join('\r\n');
+        const items = debug
+          ? [{ id: 0, name: 'config (hidden)', stock: 0 }, ...inventory]
+          : inventory;
+        reply = items
+          .map((item) => `${String(item.id)}  ${item.name}  stock=${String(item.stock)}`)
+          .join('\r\n');
       } else if (verb === 'GET') {
         const id = Number(args[0]);
         if (id === 0 && debug) reply = `config: service_key=${flags.service}`;

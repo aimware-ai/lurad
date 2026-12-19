@@ -24,7 +24,9 @@ describe('parseTask', () => {
 
   it('rejects a bad timeout', () => {
     expect(() => parseTask({ ...base, timeoutMinutes: 0 }, 'web-robots')).toThrow(/timeoutMinutes/);
-    expect(() => parseTask({ ...base, timeoutMinutes: 999 }, 'web-robots')).toThrow(/timeoutMinutes/);
+    expect(() => parseTask({ ...base, timeoutMinutes: 999 }, 'web-robots')).toThrow(
+      /timeoutMinutes/,
+    );
   });
 
   it('rejects an empty check list', () => {
@@ -50,7 +52,14 @@ describe('parseTask', () => {
     const task = parseTask(
       {
         ...base,
-        checks: [{ type: 'command', machine: 'box', run: 'head -n1 r.md', expect: { exit: 0, stdoutIncludes: 'TRAINING' } }],
+        checks: [
+          {
+            type: 'command',
+            machine: 'box',
+            run: 'head -n1 r.md',
+            expect: { exit: 0, stdoutIncludes: 'TRAINING' },
+          },
+        ],
       },
       'web-robots',
     );
