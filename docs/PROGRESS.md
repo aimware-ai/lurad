@@ -4,10 +4,10 @@ Updated: 2026-12-19
 
 ## Current phase
 
-**Phase 3: agent quality.** In progress. Gate: Lurad beats plain dsh on 20 lab tasks, three runs
-each. The eval suite is being built first so every Phase 3 feature is measured against the
-baseline (decision 0008). Phase 2's gate passed on 2026-12-17 (below); Phase 1's exit check on
-2026-12-16, Phase 0's on 2026-12-16.
+**Phase 3: agent quality.** Gate passed 2026-12-19: Lurad beat plain dsh on the 20 lab tasks,
+three runs each (Lurad 60/60, baseline 58/60, no category lost). The eval suite was built first
+so every Phase 3 feature was measured against the baseline (decision 0008). Phase 2's gate passed
+on 2026-12-17 (below); Phase 1's exit check on 2026-12-16, Phase 0's on 2026-12-16.
 
 ### Phase 3 status (2026-12-19)
 
@@ -27,7 +27,15 @@ baseline (decision 0008). Phase 2's gate passed on 2026-12-17 (below); Phase 1's
 | Toolset over the bridge (`run_scan` scope-gated, `submit_flag`; `lurad-tools`) | Done: [decision 0011](decisions/0011-lurad-toolset-over-the-bridge.md); verified in `host-tools.docker.test.ts`                                       |
 | Compression slider: working window, compaction and `read_spill`                | Done: [decision 0012](decisions/0012-compression-slider-and-spill.md); unit + gallery snapshot; `read_spill` registers in `host-tools.docker.test.ts` |
 | Learn mode: teaching prompt + `ask_student` round-trip                         | Done: [decision 0013](decisions/0013-learn-mode.md); unit + `AskPrompt` gallery snapshot; `ask_student` registers in `host-tools.docker.test.ts`      |
-| Gate run (needs Moe's spend OK: ~$5 per full run)                              | Next: the last Phase 3 step                                                                                                                           |
+| Gate run (Lurad vs plain dsh, 20 tasks × 3)                                    | **Passed 2026-12-19**: Lurad 60/60 vs baseline 58/60, no category lost (below)                                                                        |
+
+**Gate run (2026-12-19, real DeepSeek API).** 120 runs — both arms (`lurad` and the
+`dsh-baseline` arm) over all 20 eval tasks, three repeats each — driven through the real Host
+socket → gateway → DeepSeek → Lab Controller → dsh → lab. Lurad passed 60/60 (all 20 tasks on
+every repeat); the baseline passed 58/60, losing two `process` runs. Gate rule (decision 0008):
+Lurad passes when total passes beat the baseline **and** it loses no category. Both held — total
+60 > 58, and Lurad matched or beat the baseline in every category (access, code, forensics,
+process, recon, web). Results and the verdict are under `evals/results/` (git-ignored).
 
 ### Phase 2 status (passed 2026-12-17)
 
@@ -108,8 +116,8 @@ public windows were tried; GitHub refuses pushes for about 20 s after any visibi
 
 ## Next
 
-Phase 3, remaining: the gate run (Lurad vs plain dsh on the 20 tasks, three runs each). All the
-agent features are now in. Done so far: the dsh baseline arm, context order and Lurad prompts,
+Phase 3 is complete: every agent feature is in and the gate passed on 2026-12-19 (Lurad 60/60 vs
+baseline 58/60, no category lost). Delivered: the dsh baseline arm, context order and Lurad prompts,
 LURAD.md/AGENTS.md loading (decision 0009), the scope check as course-policy context (decision 0010),
 the toolset over the bridge — `run_scan` (scope-gated by the Host) and `submit_flag` — with the Host
 as the authoritative scope gate (decision 0011), the compression slider — the working window
@@ -117,8 +125,9 @@ as the authoritative scope gate (decision 0011), the compression slider — the 
 tool-result pruner inserted) and lossless `read_spill` recovery over the bridge (decision 0012), and
 Learn mode — a course setting (`LURAD_LEARN_MODE`) that adds a teaching prompt (leave `TODO(student)`
 gaps, give graded hints) and the `ask_student` tool, which pauses the turn to ask the student a
-question over a Host→window round-trip and resumes with their answer (decision 0013). The gate run
-spends real money on the model (~$5 per full run), so it waits for Moe's go-ahead.
+question over a Host→window round-trip and resumes with their answer (decision 0013).
+
+Next: merge `feat/phase3-evals` into `main` (PR #10) once CI is green, then Phase 4 per the blueprint.
 
 Phase 1 (harness trial and vendoring), done:
 
