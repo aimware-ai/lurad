@@ -144,8 +144,12 @@ Learn mode — a course setting (`LURAD_LEARN_MODE`) that adds a teaching prompt
 gaps, give graded hints) and the `ask_student` tool, which pauses the turn to ask the student a
 question over a Host→window round-trip and resumes with their answer (decision 0013).
 
-Phase 3 merged to `main` (PR #10); CI green on `main` (run 50511985846, the window-gate e2e did
-not flake).
+Phase 3 merged to `main` (PR #10). Its merge also exposed a window-gate e2e regression: the
+window starts `exercises[0]` (sorted by id), and the eval exercises Phase 3 added include
+`chain-lab`, which sorts before `hello-lab`, so the window's default exercise stopped being the
+one the gate scans (`target`:8080). The e2e has failed on `main` since. Fixed on
+`feat/phase4-mirsad` by pointing the window gate's Host at a fixture labs directory holding only
+hello-lab; `pnpm test:window` passes again.
 
 Phase 4 (Mirsad) is now in progress on `feat/phase4-mirsad`, built in increments (decision 0014).
 Increment 1 is done: `mirsad.config` (`mirsad.toml` + `MIRSAD_` env overrides) and `mirsad.guard`,
