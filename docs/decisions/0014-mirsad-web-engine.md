@@ -42,12 +42,16 @@ Non-negotiables that shape the design (LURAD.md and the blueprint):
 Option 3. Mirsad is built in increments, each a PR into `main`, in this order. The security core
 comes first because the gate and the non-negotiables both rest on it.
 
-1. **Address guard and config (this increment).** `mirsad.guard` (resolve-then-block SSRF guard,
+1. **Address guard and config (done).** `mirsad.guard` (resolve-then-block SSRF guard,
    course allow/block lists, lab and college CIDRs) and `mirsad.config` (`mirsad.toml` + `MIRSAD_`
    env overrides), both standard-library only and fully testable offline. No network, no server,
    no new dependency, so no third-party notice churn yet.
-2. **Service shell.** FastAPI app under `/mirsad/v1` with health and config endpoints, structured
-   logging, the fetch log. Adds FastAPI, Uvicorn and Pydantic (with notices).
+2. **Service shell (this increment).** FastAPI app under `/mirsad/v1` with health and config
+   endpoints and structured JSON-line logging (`mirsad.log`, mirroring `@lurad/log`), run by
+   Uvicorn (`python -m mirsad`). Adds FastAPI, Uvicorn and Pydantic with their notices. The
+   interactive docs (Swagger, ReDoc) are disabled because FastAPI serves them from a CDN and
+   Mirsad must make no outbound request; the OpenAPI schema stays at `/mirsad/v1/openapi.json`
+   for the TypeScript client. The fetch log moves to increment 3, where the first fetches exist.
 3. **Fast lane and extraction.** Plain-HTTP fetch (robots.txt via Protego, rate limit, honest UA,
    page cache) and Trafilatura extraction into the untrusted page record, then `web_fetch`.
 4. **Search.** SearXNG container (`mirsad-searxng`, unmodified, JSON output), the Mirsad index
@@ -102,7 +106,9 @@ The guard decides reachability only; robots.txt, rate limits and the cache sit i
   fetch lane (increment 3) will pin the approved address.
 - `allowed_hosts` as a hard allowlist is what Exam mode and offline mode use; the course-profile
   wiring in increment 8 only sets the lists, it needs no new guard logic.
-- Standard-library-only increment 1 keeps `THIRD_PARTY_NOTICES.md` unchanged; increments 2 onward
-  add each dependency there after reading its LICENSE, as the repo rule requires.
+- Standard-library-only increment 1 kept `THIRD_PARTY_NOTICES.md` unchanged; increment 2 added
+  FastAPI, Uvicorn, Pydantic and their transitive dependencies there (runtime ones under "Shipped
+  with the app", the test-only HTTPX client under the dev tools) after reading each LICENSE, as
+  the repo rule requires.
 - SearXNG and the browser lane are the two heaviest pieces and come only once the safety core and
   the plain-HTTP lane are proven, so most of the engine is testable long before Docker is needed.
