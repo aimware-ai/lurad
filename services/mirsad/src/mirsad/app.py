@@ -16,6 +16,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel
 
 from . import __version__
@@ -88,6 +89,14 @@ def create_app(config: MirsadConfig | None = None, *, logger: Logger | None = No
         openapi_url=f"{API_PREFIX}/openapi.json",
     )
     app.state.config = cfg
+
+    # Reject any request whose Host header is not a loopback name. Mirsad binds to loopback, so
+    # the only way to reach it from elsewhere is DNS rebinding — a web page the student opens
+    # resolving an attacker host to 127.0.0.1 and calling the service with the attacker's Host
+    # header. This denies that before any route runs. (Per-request authentication with a token the
+    # Host issues is added with the Host wiring in increment 8; see decision 0014.)
+    allowed_hosts = sorted({cfg.service.host, "127.0.0.1", "localhost"})
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
     @app.middleware("http")
     async def _access_log(

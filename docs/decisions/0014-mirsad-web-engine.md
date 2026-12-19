@@ -51,7 +51,11 @@ comes first because the gate and the non-negotiables both rest on it.
    Uvicorn (`python -m mirsad`). Adds FastAPI, Uvicorn and Pydantic with their notices. The
    interactive docs (Swagger, ReDoc) are disabled because FastAPI serves them from a CDN and
    Mirsad must make no outbound request; the OpenAPI schema stays at `/mirsad/v1/openapi.json`
-   for the TypeScript client. The fetch log moves to increment 3, where the first fetches exist.
+   for the TypeScript client. A `TrustedHost` check rejects any request whose `Host` header is
+   not a loopback name, which closes the DNS-rebinding path to this loopback-bound service.
+   Per-request authentication with a token the Host issues is deferred to increment 8 (the Host
+   is the only caller, and the Host↔Mirsad token contract belongs with that wiring). The fetch
+   log also moves to increment 3, where the first fetches exist.
 3. **Fast lane and extraction.** Plain-HTTP fetch (robots.txt via Protego, rate limit, honest UA,
    page cache) and Trafilatura extraction into the untrusted page record, then `web_fetch`.
 4. **Search.** SearXNG container (`mirsad-searxng`, unmodified, JSON output), the Mirsad index

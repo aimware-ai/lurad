@@ -27,7 +27,8 @@ class _Capture:
 def _client(config: MirsadConfig | None = None, sink: _Capture | None = None) -> TestClient:
     writer = (sink or _Capture()).write
     app = create_app(config or MirsadConfig(), logger=create_logger("mirsad.test", write=writer))
-    return TestClient(app)
+    # base_url sets the Host header to a loopback name the TrustedHostMiddleware allows.
+    return TestClient(app, base_url="http://localhost")
 
 
 def test_health_ok() -> None:
@@ -97,6 +98,21 @@ def test_requests_are_logged_without_the_query_string() -> None:
     assert entry["status"] == 200
     assert isinstance(entry["duration_ms"], (int, float))
     assert "token" not in json.dumps(entry)
+
+
+def test_rejects_untrusted_host_header() -> None:
+    # A DNS-rebinding request carries the attacker's hostname as its Host header; it must be
+    # denied before any route runs.
+    with _client() as client:
+        response = client.get(f"{API_PREFIX}/health", headers={"host": "evil.example"})
+    assert response.status_code == 400
+
+
+def test_allows_a_configured_non_loopback_host_header() -> None:
+    config = MirsadConfig(service=ServiceConfig(host="mirsad.internal", port=8099))
+    app = create_app(config, logger=create_logger("mirsad.test", write=lambda _: None))
+    with TestClient(app, base_url="http://mirsad.internal") as client:
+        assert client.get(f"{API_PREFIX}/health").status_code == 200
 
 
 def test_startup_banner_is_logged() -> None:
