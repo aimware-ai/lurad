@@ -9,3 +9,4 @@ coverage/
 packages/ui/arc/
 out/
 test-results/
+evals/results/

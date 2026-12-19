@@ -4,10 +4,27 @@ Updated: 2026-12-19
 
 ## Current phase
 
-**Phase 3: agent quality.** Gate passed 2026-12-19: Lurad beat plain dsh on the 20 lab tasks,
-three runs each (Lurad 60/60, baseline 58/60, no category lost). The eval suite was built first
-so every Phase 3 feature was measured against the baseline (decision 0008). Phase 2's gate passed
-on 2026-12-17 (below); Phase 1's exit check on 2026-12-16, Phase 0's on 2026-12-16.
+**Phase 4: Mirsad web engine.** In progress on `feat/phase4-mirsad`. Built in increments
+(decision 0014); the gate is `web_research` answering 10 set questions with correct citations and
+the address guard blocking every lab and college address on a test list. Phase 3's gate passed
+2026-12-19 (below) and merged to `main` (PR #10).
+
+### Phase 4 status (2026-12-19)
+
+| Part                                                                | State                                                                                |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Architecture and build order                                        | Done: [decision 0014](decisions/0014-mirsad-web-engine.md)                           |
+| Config (`mirsad.toml` + `MIRSAD_` env overrides)                    | Done; `mirsad.config`, stdlib only, example in `services/mirsad/mirsad.example.toml` |
+| Address guard (SSRF guard: resolve then block)                      | Done; `mirsad.guard`, stdlib only, 55 Python tests (guard + config)                  |
+| FastAPI service shell (`/mirsad/v1`, health, logging)               | Next                                                                                 |
+| Fast lane + Trafilatura extraction (`web_fetch`)                    | Not started                                                                          |
+| SearXNG container + `web_search`                                    | Not started                                                                          |
+| Browser lane (Crawl4AI/Playwright): `web_scrape`, `web_extract`     | Not started                                                                          |
+| Crawl queue (Crawlee/Scrapy): `web_crawl`, `web_map`                | Not started                                                                          |
+| Postgres index + `web_research` (via the gateway)                   | Not started                                                                          |
+| TypeScript client (`packages/tools`) + course-profile wiring + gate | Not started                                                                          |
+
+### Phase 3 status (2026-12-19)
 
 ### Phase 3 status (2026-12-19)
 
@@ -127,7 +144,16 @@ Learn mode — a course setting (`LURAD_LEARN_MODE`) that adds a teaching prompt
 gaps, give graded hints) and the `ask_student` tool, which pauses the turn to ask the student a
 question over a Host→window round-trip and resumes with their answer (decision 0013).
 
-Next: merge `feat/phase3-evals` into `main` (PR #10) once CI is green, then Phase 4 per the blueprint.
+Phase 3 merged to `main` (PR #10); CI green on `main` (run 50511985846, the window-gate e2e did
+not flake).
+
+Phase 4 (Mirsad) is now in progress on `feat/phase4-mirsad`, built in increments (decision 0014).
+Increment 1 is done: `mirsad.config` (`mirsad.toml` + `MIRSAD_` env overrides) and `mirsad.guard`,
+the address guard that resolves a host and blocks any resolved address on the laptop, the Docker
+host, a lab target or the college network — the rule that keeps web tools from reaching labs —
+both standard-library only with 55 Python tests. Next increment: the FastAPI service shell under
+`/mirsad/v1` (health, config, structured logging), which adds FastAPI, Uvicorn and Pydantic with
+their third-party notices.
 
 Phase 1 (harness trial and vendoring), done:
 
