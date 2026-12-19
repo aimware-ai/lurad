@@ -265,3 +265,22 @@ def test_idn_allowlist() -> None:
 
 def test_invalid_host_denied() -> None:
     assert guard().check("http://a..b/").reason == "invalid-host"
+
+
+def test_allowlist_with_only_invalid_entries_denies_everything() -> None:
+    # Fail closed: an allowlist that was configured but whose entries all failed to canonicalise
+    # must deny every request, not fall back to allowing all.
+    g = AddressGuard(
+        allowed_hosts=["bad..entry"],
+        resolver=resolver_from({"example.com": ["93.184.216.34"]}),
+    )
+    assert g.check("https://example.com/").reason == "not-in-allowlist"
+
+
+def test_blank_allowlist_entries_are_not_a_configured_allowlist() -> None:
+    # Whitespace-only entries are no-ops, not a configured allowlist, so public hosts pass.
+    g = AddressGuard(
+        allowed_hosts=["   ", ""],
+        resolver=resolver_from({"example.com": ["93.184.216.34"]}),
+    )
+    assert g.check("https://example.com/").allowed is True

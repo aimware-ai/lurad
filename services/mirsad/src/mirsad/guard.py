@@ -86,8 +86,10 @@ def _canonical_host(host: str) -> str | None:
 def _canonicalise_patterns(patterns: Iterable[str]) -> tuple[str, ...]:
     """Canonicalise configured host patterns, dropping any that are blank or not encodable.
 
-    Dropping a bad pattern is safe: a blocked pattern that cannot be canonicalised could never
-    match a canonical request host anyway, and dropping from an allowlist only tightens it.
+    Dropping is safe here: a pattern that cannot be canonicalised could never match a canonical
+    request host anyway. For a blocked list that is harmless. For an allowlist it would be a
+    fail-open (an empty allowlist means "allow everything"), so the caller tracks separately
+    whether an allowlist was configured and enforces it even when this returns empty.
     """
     return tuple(canon for raw in patterns if (canon := _canonical_host(raw)) is not None)
 
@@ -158,11 +160,17 @@ class AddressGuard:
         allowed_hosts: Iterable[str] = (),
         resolver: Resolver | None = None,
     ) -> None:
+        allowed = tuple(allowed_hosts)
         self._blocked_networks = tuple(
             ipaddress.ip_network(cidr, strict=False) for cidr in blocked_cidrs
         )
         self._blocked_hosts = _canonicalise_patterns(blocked_hosts)
-        self._allowed_hosts = _canonicalise_patterns(allowed_hosts)
+        self._allowed_hosts = _canonicalise_patterns(allowed)
+        # Whether an allowlist was configured at all, tracked separately from the canonicalised
+        # entries. An allowlist is a restrictive control (Exam and offline modes); if it was
+        # configured but every entry failed to canonicalise, it must deny everything (fail closed),
+        # not silently fall back to allowing all.
+        self._allowlist_configured = any(h.strip() for h in allowed)
         self._resolve: Resolver = resolver if resolver is not None else default_resolver
 
     @classmethod
@@ -201,7 +209,7 @@ class AddressGuard:
         # host must match it. Block wins over allow.
         if _host_matches(host, self._blocked_hosts):
             return Verdict(False, "blocked-host", host, ())
-        if self._allowed_hosts and not _host_matches(host, self._allowed_hosts):
+        if self._allowlist_configured and not _host_matches(host, self._allowed_hosts):
             return Verdict(False, "not-in-allowlist", host, ())
 
         literal = _as_ip(host)
